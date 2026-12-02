@@ -40,6 +40,12 @@ public sealed class LimitesDoPlano
 {
     public static readonly TimeSpan Validade = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// A maior espera que se aceita, a mesma da dock (WinDock) e do ctop: prazo além disto foi
+    /// gravado com o relógio adiantado e não vale, e um Retry-After maior vira os cinco minutos.
+    /// </summary>
+    public static readonly TimeSpan EsperaMaxima = TimeSpan.FromHours(2);
+
     /// <summary>O que a conta respondeu: o código HTTP, o corpo e, num 429, quanto ela mandou esperar.</summary>
     public readonly record struct Resposta(int Status, string Corpo, TimeSpan? Esperar = null);
 
@@ -81,9 +87,14 @@ public sealed class LimitesDoPlano
         var (em, dados, proxima, guardado) = LerEstado(arquivo);
         var (login, vence, plano) = Login(pastaDaConta);
 
+        // Data que o relógio não alcança foi gravada com ele adiantado: em 01/12/2026 a data do
+        // Windows foi a janeiro por 18 min, a espera gravada nessa hora ficou para janeiro e o
+        // cartão parou. Espera além da maior que se aceita não vale; leitura do futuro é velha.
+        if (proxima > agora + EsperaMaxima) proxima = DateTime.MinValue;
+
         // na espera depois de um erro não se consulta, com ou sem resposta antiga para mostrar
         if (agora < proxima) return Montar(dados, em, guardado, plano);
-        if (dados is not null && agora - em < Validade) return Montar(dados, em, null, plano);
+        if (dados is not null && em <= agora && agora - em < Validade) return Montar(dados, em, null, plano);
 
         string erro;
         var espera = TimeSpan.FromMinutes(1);
@@ -112,7 +123,9 @@ public sealed class LimitesDoPlano
                     429 => "a conta limitou as consultas",
                     _ => "sem resposta da conta",
                 };
-                if (r.Status == 429) espera = r.Esperar is { } pedida ? pedida + TimeSpan.FromSeconds(5) : TimeSpan.FromMinutes(5);
+                if (r.Status == 429)
+                    espera = r.Esperar is { } pedida && pedida + TimeSpan.FromSeconds(5) <= EsperaMaxima
+                        ? pedida + TimeSpan.FromSeconds(5) : TimeSpan.FromMinutes(5);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or JsonException)

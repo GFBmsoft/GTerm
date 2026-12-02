@@ -475,6 +475,46 @@ public class LimitesTests : IDisposable
         Assert.Equal("login vencido: abra o Claude", (await limites.LerAsync(Conta, Agora.AddMinutes(10))).Erro);
     }
 
+    /// <summary>
+    /// A data do Windows adiantada e desfeita (01/12/2026): o que se gravou com ela adiantada não
+    /// segura mais o cartão até a data falsa chegar.
+    /// </summary>
+    [Fact]
+    public async Task RelogioAdiantadoEDesfeitoNaoTravaAConsulta()
+    {
+        Transcript.Login(Conta, Agora.AddHours(4));
+        var limites = Novo();
+        await limites.LerAsync(Conta, Agora);
+
+        // com a data um mês à frente o login parece vencido, e a espera vai para lá
+        var janeiro = Agora.AddDays(31);
+        Assert.Equal("login vencido: abra o Claude", (await limites.LerAsync(Conta, janeiro)).Erro);
+        Assert.Single(_consultas);
+
+        // a data voltou: a espera de janeiro não vale, e a consulta sai
+        Assert.Null((await limites.LerAsync(Conta, Agora.AddMinutes(20))).Erro);
+        Assert.Equal(2, _consultas.Count);
+
+        // a leitura gravada com a data adiantada também não passa por recente
+        Transcript.Login(Conta, janeiro.AddHours(4));
+        await limites.LerAsync(Conta, janeiro.AddMinutes(1));
+        Assert.Equal(3, _consultas.Count);
+        await limites.LerAsync(Conta, Agora.AddMinutes(21));
+        Assert.Equal(4, _consultas.Count);
+
+        // uma espera longa que a conta pede de verdade continua valendo
+        _resposta = new(429, "", TimeSpan.FromMinutes(90));
+        await limites.LerAsync(Conta, Agora.AddMinutes(30));
+        await limites.LerAsync(Conta, Agora.AddMinutes(100));
+        Assert.Equal(5, _consultas.Count);
+
+        // e uma maior que o teto vira os cinco minutos, para ninguém a descartar como relógio errado
+        _resposta = new(429, "", TimeSpan.FromHours(3));
+        await limites.LerAsync(Conta, Agora.AddMinutes(130));
+        var proxima = JsonNode.Parse(File.ReadAllText(limites.Arquivo(Conta)))!["nextTry"]!.GetValue<string>();
+        Assert.Equal(Agora.AddMinutes(135), DateTimeOffset.Parse(proxima, CultureInfo.InvariantCulture).LocalDateTime);
+    }
+
     /// <summary>O arquivo como o ctop o grava (PowerShell, com o fuso e os campos que a conta manda a mais).</summary>
     [Fact]
     public async Task LeOArquivoQueOCtopGravou()

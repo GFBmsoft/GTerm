@@ -1,3 +1,6 @@
+## 1.0.0.37 — 02/12/2026
+- **O cartão Consumo não fica mais parado depois de adiantar a data do Windows e voltar**: uma espera marcada com a data adiantada fazia o GTerm, o ctop e a dock esperarem até a data falsa chegar, sem atualizar os limites do plano. Agora espera de mais de duas horas é ignorada, porque nenhuma espera pedida de verdade passa disso, e uma leitura com data no futuro conta como velha.
+
 ## 1.0.0.36 — 19/11/2026
 - **O ▶ abre no que falta no GNotas**: num projeto com item pendente na nota do caderno Projetos, o ▶ da árvore, o Enter, o duplo clique e o botão verde do quadro abrem o Claude direto na /gnotas. Sem nada pendente, abrem como sempre: retomam a sessão de hoje ou abrem na skill do projeto. O botão do quadro passa a dizer "Abrir nas Notas", e a sessão de hoje fica no Continuar a última. Para abrir sem as notas, use o Abrir o Claude do clique direito ou a Sessão nova.
 
