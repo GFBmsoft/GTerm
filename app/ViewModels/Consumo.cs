@@ -300,7 +300,7 @@ public sealed partial class MainViewModel
             if (agora - _limitesLidosEm >= TimeSpan.FromSeconds(30) || agora < _limitesLidosEm)
             {
                 _limitesLidosEm = agora;
-                Consumo.MostrarLimites(await LimitesDoPlano.LerAsync(conta, agora), agora);
+                Consumo.MostrarLimites(await LerLimitesAsync(conta, agora), agora);
             }
         }
         finally
@@ -311,6 +311,67 @@ public sealed partial class MainViewModel
                 _consumoPendente = false;
                 _ = LerConsumoAsync();
             }
+        }
+    }
+
+    // o cartão e o limite leem a mesma conta: pedidos ao mesmo tempo esperam a mesma leitura, e
+    // não saem duas consultas
+    private Task<Limites>? _leituraDosLimites;
+
+    private Task<Limites> LerLimitesAsync(string conta, DateTime agora) =>
+        _leituraDosLimites is { IsCompleted: false } emCurso ? emCurso : _leituraDosLimites = LimitesDoPlano.LerAsync(conta, agora);
+
+    /// <summary>A Sessão (5h) do plano em que o Claude que trabalha é pausado (nota do GNotas, 03/12/2026).</summary>
+    public const double LimiteDaSessao = 86;
+
+    /// <summary>O que o GTerm digita no Claude que ele interrompe no limite.</summary>
+    public static readonly string PedidoDoLimite =
+        $"A sessão (5h) do plano chegou a {LimiteDaSessao}%: salve na memória o andamento desta tarefa " +
+        "(o que foi feito, o que falta e onde parou) e pare, sem continuar até eu pedir.";
+
+    private bool _vendoLimite;
+
+    /// <summary>Leitura em curso: a que for pedida agora volta sem ler. O teste espera ela sair.</summary>
+    internal bool VendoLimite => _vendoLimite;
+
+    /// <summary>
+    /// Com a Sessão (5h) do plano em <see cref="LimiteDaSessao"/>% ou mais, cada Claude que estiver
+    /// trabalhando é interrompido e recebe o <see cref="PedidoDoLimite"/>: uma vez por aba em cada
+    /// janela de 5 horas, e continuar depois disso é escolha do usuário. O parado não gasta e fica
+    /// como está. Os limites só são lidos com algum Claude trabalhando, com ou sem o cartão à
+    /// vista; quem segura as consultas à conta é o arquivo do estado.
+    /// </summary>
+    internal async Task PausarNoLimiteAsync()
+    {
+        if (_vendoLimite) return;
+        bool Trabalhando(TerminalSessao s) => s.Estado == EstadoDoTerminal.Rodando && !s.Encerrada;
+        var abas = Abertos.Select(p => p.Sessao).OfType<TerminalSessao>().Where(Trabalhando).ToList();
+        if (abas.Count == 0) return;
+
+        _vendoLimite = true;
+        try
+        {
+            var agora = Relogio();
+            var limites = await LerLimitesAsync(ClaudeHooks.PastaDaConta(_workspace.ContaDasSessoes), agora);
+            if (limites.Janelas.FirstOrDefault(j => j.Nome == LimitesDoPlano.Sessao) is not { Uso: >= LimiteDaSessao } sessao) return;
+
+            // a última resposta boa fica guardada, e pode ser de uma janela que já zerou
+            if (sessao.Zera is { } zera && zera <= agora) return;
+            var inicio = (sessao.Zera ?? agora) - TimeSpan.FromHours(5);
+
+            var pausas = new List<Task>();
+            foreach (var s in abas)
+            {
+                // enquanto lia, ele pode ter parado
+                if (s.PausadaNoLimite >= inicio || !Trabalhando(s)) continue;
+                s.PausadaNoLimite = agora;
+                pausas.Add(s.InterromperAsync(PedidoDoLimite));
+            }
+            await Task.WhenAll(pausas);
+        }
+        finally
+        {
+            _vendoLimite = false;
         }
     }
 }

@@ -645,8 +645,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _ = LerRevisoesAsync();
 
+            // o limite da sessão do plano a cada 30 s
+            if (++tiques % 15 == 0) _ = PausarNoLimiteAsync();
+
             // as marcas da árvore a cada minuto: a revisão pode ter sido feita em outro terminal
-            if (++tiques % 30 != 0) return;
+            if (tiques % 30 != 0) return;
             _ = LerRevisoesDosProjetosAsync();
 
             // e a sessão do projeto parado à vista: o dia vira e o cia do terminal a faz crescer,

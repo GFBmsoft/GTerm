@@ -62,10 +62,13 @@ public sealed class LimitesDoPlano
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "claude-stats"));
     }
 
+    /// <summary>O nome da janela de 5 horas, a "Current session" do /usage.</summary>
+    public const string Sessao = "Sessão (5h)";
+
     // as janelas que interessam, na ordem em que o /usage mostra
     private static readonly (string Chave, string Nome)[] Janelas =
     {
-        ("five_hour", "Sessão (5h)"),
+        ("five_hour", Sessao),
         ("seven_day", "Semana (7d)"),
         ("seven_day_opus", "Semana Opus"),
         ("seven_day_sonnet", "Semana Sonnet"),

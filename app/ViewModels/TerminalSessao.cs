@@ -329,7 +329,7 @@ public sealed partial class TerminalSessao : ObservableObject, IDisposable
     private async Task<bool> Sair(string comando, TimeSpan prazo)
     {
         if (Encerrada) return true;
-        if (_pty is not { } pty) return false; // ainda esperando a tela: não há o que pedir
+        if (_pty is null) return false; // ainda esperando a tela: não há o que pedir
 
         var saiu = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Mudou(object? _, System.ComponentModel.PropertyChangedEventArgs e)
@@ -340,20 +340,37 @@ public sealed partial class TerminalSessao : ObservableObject, IDisposable
         PropertyChanged += Mudou;
         try
         {
-            // interrompido logo depois do envio, o Claude pode devolver a mensagem à entrada,
-            // e o segundo Ctrl+C a limpa. A pausa entre os dois passa da janela do "Ctrl+C de
-            // novo para sair". O Enter vai depois de outra: junto com o texto, chegaria como
-            // parte dele
-            var ocupado = Estado is EstadoDoTerminal.Rodando or EstadoDoTerminal.Aguardando;
-            if ((!ocupado || await Teclar(pty, "\x03", 1500)) &&
-                await Teclar(pty, "\x03", 300) && await Teclar(pty, comando, 200) && await Teclar(pty, "\r", 0))
-                await Task.WhenAny(saiu.Task, Task.Delay(prazo));
+            if (await InterromperAsync(comando)) await Task.WhenAny(saiu.Task, Task.Delay(prazo));
             return Encerrada;
         }
         finally
         {
             PropertyChanged -= Mudou;
         }
+    }
+
+    /// <summary>
+    /// Quando o GTerm interrompeu este Claude no limite da sessão do plano
+    /// (<see cref="MainViewModel.PausarNoLimiteAsync"/>): uma vez por aba em cada janela de 5 horas.
+    /// </summary>
+    internal DateTime? PausadaNoLimite { get; set; }
+
+    /// <summary>
+    /// Digita no programa como o usuário faria, mesmo com ele trabalhando: o Ctrl+C interrompe o
+    /// que estiver rodando, e o segundo larga o que estiver escrito na entrada. Devolve se o Enter
+    /// chegou a ir.
+    /// </summary>
+    public async Task<bool> InterromperAsync(string texto)
+    {
+        if (_pty is not { } pty) return false;
+
+        // interrompido logo depois do envio, o Claude pode devolver a mensagem à entrada,
+        // e o segundo Ctrl+C a limpa. A pausa entre os dois passa da janela do "Ctrl+C de
+        // novo para sair". O Enter vai depois de outra: junto com o texto, chegaria como
+        // parte dele
+        var ocupado = Estado is EstadoDoTerminal.Rodando or EstadoDoTerminal.Aguardando;
+        return (!ocupado || await Teclar(pty, "\x03", 1500)) &&
+            await Teclar(pty, "\x03", 300) && await Teclar(pty, texto, 200) && await Teclar(pty, "\r", 0);
     }
 
     // entre um passo e outro o processo pode ter saído, ou a sessão ter sido descartada

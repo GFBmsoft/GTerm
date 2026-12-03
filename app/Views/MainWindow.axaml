@@ -354,6 +354,12 @@
     <Style Selector="Button.engrenagem:pointerover > TextBlock.glifo">
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
+    <!-- a dica do rodapé abre em cima do botão: a do Avalonia (no ponteiro, 20 abaixo) não cabe
+         no pé da tela, vira para cima sem desfazer os 20 e cobre o ponteiro, e o clique ia para ela -->
+    <Style Selector="Button.engrenagem, Button.rodape">
+      <Setter Property="ToolTip.Placement" Value="TopEdgeAlignedLeft" />
+      <Setter Property="ToolTip.VerticalOffset" Value="-6" />
+    </Style>
 
     <!-- Projetos e Sessões dividem a largura da árvore: as duas pílulas do mesmo tamanho, o
          nome no meio de cada uma, alinhadas com a pesquisa embaixo -->
@@ -465,15 +471,16 @@
                  SelectedItem="{Binding LinhaSelecionada}" AutoScrollToSelectedItem="False">
           <ListBox.DataTemplates>
             <!-- grupo minimalista: a seta, a contagem numa etiqueta na cor do grupo (no lugar do
-                 ponto do GTest) e o nome na mesma cor -->
+                 ponto do GTest) e o nome na mesma cor. A etiqueta tem a largura de dois algarismos:
+                 o 2 e o 54 do mesmo tamanho, e os nomes começam todos no mesmo lugar -->
             <DataTemplate DataType="vm:GrupoDaArvore">
               <Button Classes="grupo" Classes.alvo="{Binding AlvoDeSoltar}" Command="{Binding AlternarCommand}">
                 <Grid ColumnDefinitions="12,Auto,*" Margin="{Binding Recuo}">
                   <TextBlock Grid.Column="0" Text="{Binding Seta}" Classes="glifo faint" FontSize="8"
                              VerticalAlignment="Center" />
-                  <Grid Grid.Column="1" MinWidth="18" Height="16" Margin="3,0,0,0" VerticalAlignment="Center">
+                  <Grid Grid.Column="1" x:Name="EtiquetaDaContagem" MinWidth="22" Height="16" Margin="3,0,0,0" VerticalAlignment="Center">
                     <Border CornerRadius="5" Background="{Binding Cor}" Opacity="0.18" />
-                    <TextBlock Text="{Binding Contagem}" FontSize="10" FontWeight="SemiBold" Margin="5,0"
+                    <TextBlock Text="{Binding Contagem}" FontSize="10" FontWeight="SemiBold" Margin="4,0"
                                Foreground="{Binding Cor}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Grid>
                   <TextBlock Grid.Column="2" Text="{Binding Titulo}" FontSize="12.5" FontWeight="SemiBold" Margin="8,0,0,0"

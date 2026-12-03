@@ -147,7 +147,8 @@ e por isso confirma antes.
   janela), normal e maximizada.
 - **Árvore** — achatada numa `ListBox` (`MainViewModel.Linhas`), minimalista:
   `GrupoDaArvore` (seta, a contagem numa etiqueta na cor do grupo, no lugar do ponto do
-  GTest, e o nome na mesma cor; o clique recolhe, e
+  GTest, da largura de dois algarismos para os nomes começarem juntos, e o nome na mesma
+  cor; o clique recolhe, e
   `Workspace.Recolhidos` lembra; null = como no cia, Recentes e as bases fechados) e
   `LinhaDoProjeto` (o mesmo projeto aparece em mais de um grupo; as linhas ficam num cache
   por grupo e pasta para a lista não perder a seleção). A estrela e o ▶ da linha só
@@ -323,6 +324,12 @@ e por isso confirma antes.
   (`%LOCALAPPDATA%\claude-stats\limits-cache.json`), para os dois respeitarem a mesma conta:
   uma consulta a cada 2 minutos, 5 de espera depois de um 429. Com o cartão aberto e pouco
   lugar, os botões do cabeçalho do terminal ficam só com o ícone (`MainWindow.CaberBotoes`).
+  **Limite da sessão** (nota do GNotas, 03/12/2026): com a Sessão (5h) do plano em 86% ou
+  mais, cada Claude que estiver trabalhando é interrompido (o Ctrl+C do Encerrar,
+  `TerminalSessao.InterromperAsync`) e recebe digitado o pedido de salvar na memória o
+  andamento e parar (`MainViewModel.PausarNoLimiteAsync`, a cada 30 s, com ou sem o cartão).
+  Uma vez por aba em cada janela de 5 horas: continuar depois é escolha do usuário. O parado
+  fica como está, e sem Claude trabalhando os limites nem são lidos.
 - **Segundo terminal** — cada projeto pode ter um shell simples embaixo do principal, num
   cartão próprio com a pasta no cabeçalho
   (`AuxiliarSessao`), sem o comando de abertura; só existe com o terminal do projeto
@@ -418,6 +425,10 @@ e por isso confirma antes.
   pegava a cor dele). Botão que não é pílula (título de grupo, aba, amostra de cor) precisa
   do próprio `:pointerover`: o da pílula pinta o fundo com o contorno.
 - Comentário XML/XAML não pode conter dois hifens seguidos (quebra o build do Avalonia).
+- Dica (`ToolTip.Tip`) de botão no pé da janela abre em cima dele (`ToolTip.Placement`
+  `TopEdgeAlignedLeft`, `VerticalOffset` -6, como a engrenagem e o convite do rodapé): a padrão
+  do Avalonia abre no ponteiro, 20 px abaixo, e no pé da tela vira para cima sem desfazer os 20,
+  por cima do ponteiro. O clique ia para a dica, e a engrenagem "às vezes" não abria (03/12/2026).
 - Teste que grava o workspace fica na classe `JanelaTests`: o xunit roda classes em
   paralelo e todas dividem a mesma pasta temporária.
 - Textos de interface em pt-br com acentuação correta.

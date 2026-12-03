@@ -1274,6 +1274,43 @@ public class JanelaTests : IDisposable
     }
 
     /// <summary>
+    /// A etiqueta com a contagem do grupo tem a mesma largura com um algarismo e com dois (a do
+    /// 2 saía menor que a do 54, nota do GNotas), e os nomes dos grupos começam todos no mesmo lugar.
+    /// </summary>
+    [AvaloniaFact]
+    public void EtiquetasDosGruposDoMesmoTamanho()
+    {
+        Montar();
+        for (var i = 1; i <= 10; i++)
+        {
+            Directory.CreateDirectory(Path.Combine(Bmsoft, "Modulo" + i));
+            File.WriteAllText(Path.Combine(Bmsoft, "Modulo" + i, "Modulo.dpr"), "");
+        }
+        var janela = new MainWindow();
+        var vm = (MainViewModel)janela.DataContext!;
+        try
+        {
+            janela.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(12, vm.Linhas.OfType<GrupoDaArvore>().Single(g => g.Titulo == "DBISAM").Contagem);
+
+            var etiquetas = janela.GetVisualDescendants().OfType<Grid>().Where(g => g.Name == "EtiquetaDaContagem").ToList();
+            Assert.Equal(4, etiquetas.Count);
+            Assert.Single(etiquetas.Select(e => e.Bounds.Width).Distinct());
+            var nomes = janela.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.DataContext is GrupoDaArvore g && t.Text == g.Titulo).ToList();
+            Assert.Equal(4, nomes.Count);
+            Assert.Single(nomes.Select(t => t.TranslatePoint(default, janela)!.Value.X).Distinct());
+            Foto(janela, "grupos.png");
+        }
+        finally
+        {
+            vm.EncerrarTudo();
+            janela.Close();
+        }
+    }
+
+    /// <summary>
     /// A janela de verdade, com a árvore populada: erro de binding só aparece quando o
     /// template é construído. A árvore é a do cia (Favoritos, Recentes e as bases, estas
     /// recolhidas), o último projeto volta selecionado e parado, e nada roda até o usuário
@@ -3293,6 +3330,105 @@ public class JanelaTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Com a Sessão (5h) do plano em 86% ou mais, o Claude que trabalha é interrompido e recebe o
+    /// pedido de salvar a memória e parar, uma vez em cada janela de 5 horas. O parado, o abaixo
+    /// do limite e a resposta guardada de uma janela que já zerou não mexem em nada.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ClaudePausadoNoLimiteDaSessao()
+    {
+        Montar();
+        var janela = new MainWindow();
+        var vm = (MainViewModel)janela.DataContext!;
+        try
+        {
+            janela.Show();
+            Dispatcher.UIThread.RunJobs();
+            var inicio = DateTime.Today.AddHours(12);
+            var agora = inicio;
+            vm.Relogio = () => agora;
+
+            var uso = "85.9";
+            var falhar = false;
+            var consultas = 0;
+            Transcript.Login(ContaDoClaude, agora.AddDays(1));
+            vm.LimitesDoPlano = new LimitesDoPlano(_ =>
+            {
+                consultas++;
+                return Task.FromResult(falhar
+                    ? new LimitesDoPlano.Resposta(429, "")
+                    : new LimitesDoPlano.Resposta(200, Transcript.Limites(agora).Replace("64.0", uso)));
+            }, Path.Combine(_raiz, "claude-stats"));
+
+            // o relógio da janela também confere: espera a conferência dele sair
+            async Task Conferir()
+            {
+                Assert.True(await Esperar(() => !vm.VendoLimite));
+                await vm.PausarNoLimiteAsync();
+                Assert.True(await Esperar(() => !vm.VendoLimite));
+            }
+
+            var financeiro = vm.Selecionado!;
+            await financeiro.IniciarCommand.ExecuteAsync(null);
+            Assert.True(await Esperar(() => financeiro.Sessao is { Pid: not null }));
+            var sessao = financeiro.Sessao!;
+            Assert.True(await Esperar(() => Tela(sessao).Contains(">")), Tela(sessao));
+            int Pedidos() => Tela(sessao).Replace("\n", "").Split("chegou a 86%").Length - 1;
+
+            // parado no prompt não gasta: nem a conta é lida
+            sessao.Modelo.Send("echo pronto a> \"%GTERM_ESTADO%\"\r");
+            Assert.True(await Esperar(() => sessao.EsperaComando), "ficou em " + sessao.Estado);
+            await Conferir();
+            Assert.Equal(0, consultas);
+
+            // trabalhando, abaixo do limite
+            sessao.Modelo.Send("echo rodando b> \"%GTERM_ESTADO%\"\r");
+            Assert.True(await Esperar(() => sessao.Estado == EstadoDoTerminal.Rodando));
+            await Conferir();
+            Assert.Equal(1, consultas);
+            Assert.Null(sessao.PausadaNoLimite);
+
+            // no limite: interrompido, com o pedido digitado
+            agora = inicio.AddMinutes(3);
+            uso = "86.0";
+            await Conferir();
+            Assert.Equal(2, consultas);
+            Assert.Equal(agora, sessao.PausadaNoLimite);
+            Assert.True(await Esperar(() => Pedidos() == 1), Tela(sessao));
+
+            // continuar depois disso é com o usuário: na mesma janela, não interrompe de novo
+            agora = inicio.AddMinutes(10);
+            uso = "95.0";
+            await Conferir();
+            Assert.Equal(3, consultas);
+            await Task.Delay(700);
+            Assert.Equal(1, Pedidos());
+
+            // a conta não respondeu e a resposta guardada é da janela que já zerou: nada
+            agora = inicio.AddHours(4);
+            falhar = true;
+            await Conferir();
+            Assert.Equal(4, consultas);
+            Assert.Equal(inicio.AddMinutes(3), sessao.PausadaNoLimite);
+
+            // na janela seguinte, de novo
+            sessao.Modelo.Send("cls\r");
+            Assert.True(await Esperar(() => Pedidos() == 0), Tela(sessao));
+            agora = inicio.AddHours(4).AddMinutes(6);
+            falhar = false;
+            await Conferir();
+            Assert.Equal(5, consultas);
+            Assert.Equal(agora, sessao.PausadaNoLimite);
+            Assert.True(await Esperar(() => Pedidos() == 1), Tela(sessao));
+        }
+        finally
+        {
+            vm.EncerrarTudo();
+            janela.Close();
+        }
+    }
+
     private static Release ReleaseDe(string tag) => new()
     {
         Tag = tag,
@@ -3720,6 +3856,55 @@ public class JanelaTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(Hex("#241F9D55"), Cor(fundo.Background));
             Assert.Equal(1, botao.Opacity);
+        }
+        finally
+        {
+            vm.EncerrarTudo();
+            janela.Close();
+        }
+    }
+
+    /// <summary>
+    /// A dica dos botões do rodapé abre em cima deles, nunca por cima: no pé da tela, a do
+    /// Avalonia (no ponteiro, 20 px abaixo) não cabe, vira para cima sem desfazer os 20 px e
+    /// cobre o ponteiro. O clique ia para a dica, e a engrenagem "às vezes" não abria.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task DicaDoRodapeNaoCobreOBotao()
+    {
+        Montar();
+        var janela = new MainWindow();
+        var vm = (MainViewModel)janela.DataContext!;
+        try
+        {
+            janela.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            // como a do usuário: a janela 4 px acima do pé da área de trabalho
+            var area = janela.Screens.Primary!.WorkingArea;
+            janela.Position = new PixelPoint(area.X + 100, area.Bottom - (int)janela.Bounds.Height - 4);
+            vm.AtualizacaoTag = "1.0.0.18";
+            Dispatcher.UIThread.RunJobs();
+
+            // a dica que o Avalonia criou para o botão, e onde ela abriu na tela
+            var daDica = (AvaloniaProperty)typeof(ToolTip).GetField("ToolTipProperty",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+            foreach (var nome in new[] { "BotaoDasConfiguracoes", "BotaoDoRodape" })
+            {
+                var botao = janela.FindControl<Button>(nome)!;
+                var meio = botao.TranslatePoint(new Point(botao.Bounds.Width / 2, botao.Bounds.Height / 2), janela)!.Value;
+                janela.MouseMove(meio);
+                Assert.True(await Esperar(() => ToolTip.GetIsOpen(botao)), nome);
+
+                var aberta = (ToolTip)botao.GetValue(daDica)!;
+                var dica = new PixelRect(aberta.PointToScreen(default), PixelSize.FromSize(aberta.Bounds.Size, 1));
+                var naTela = new PixelRect(botao.PointToScreen(default), PixelSize.FromSize(botao.Bounds.Size, 1));
+                Assert.True(dica.Bottom <= naTela.Y && dica.Bottom >= naTela.Y - 10 && dica.X == naTela.X,
+                    $"{nome}: dica em {dica}, botão em {naTela}");
+
+                janela.MouseMove(new Point(meio.X, 100));
+                Assert.True(await Esperar(() => !ToolTip.GetIsOpen(botao)), nome);
+            }
         }
         finally
         {

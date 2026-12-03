@@ -1,3 +1,8 @@
+## 1.0.0.38 — 03/12/2026
+- **Limite da sessão do plano**: quando a Sessão (5h) do plano chega a 86%, cada Claude que estiver trabalhando é interrompido e recebe o pedido de salvar na memória o andamento da tarefa (o que foi feito, o que falta e onde parou) e parar. Isso acontece uma vez por aba em cada janela de 5 horas: se você mandar continuar, ele não interrompe de novo. O Claude parado no prompt não é mexido, e o limite vale com o cartão Consumo aberto ou fechado.
+- A engrenagem das Configurações às vezes não respondia ao clique: com o mouse parado em cima, a dica abria por cima do próprio botão e ficava com o clique. Agora a dica da engrenagem e a do convite de versão nova abrem acima do botão.
+- Na árvore, a etiqueta com a contagem de cada grupo tem o mesmo tamanho com um algarismo ou com dois, e os nomes dos grupos começam todos no mesmo lugar.
+
 ## 1.0.0.37 — 02/12/2026
 - **O cartão Consumo não fica mais parado depois de adiantar a data do Windows e voltar**: uma espera marcada com a data adiantada fazia o GTerm, o ctop e a dock esperarem até a data falsa chegar, sem atualizar os limites do plano. Agora espera de mais de duas horas é ignorada, porque nenhuma espera pedida de verdade passa disso, e uma leitura com data no futuro conta como velha.
 
