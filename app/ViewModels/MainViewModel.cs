@@ -149,13 +149,23 @@ public sealed partial class ProjetoViewModel : ObservableObject
         Projeto = projeto;
         EhDaBmsoft = daBmsoft;
         _main = main;
-        var (glifo, cor) = Cia.Icone(info.Tipo);
-        Icone = glifo;
-        CorDoIcone = new SolidColorBrush(Color.Parse(cor));
         _corHex = GroupPalette.Normalizar(projeto.Cor) ?? GroupPalette.DoNome(info.Nome);
     }
 
-    public ProjetoDoCia Info { get; }
+    public ProjetoDoCia Info { get; private set; }
+
+    /// <summary>
+    /// O tipo lido de novo. A pasta pode nascer vazia e ganhar o .sln depois (o GImg ficou
+    /// sem o ícone do C# até o GTerm ser reaberto).
+    /// </summary>
+    internal void MudarTipo(string tipo)
+    {
+        if (tipo == Info.Tipo) return;
+        Info = Info with { Tipo = tipo };
+        OnPropertyChanged(nameof(Icone));
+        OnPropertyChanged(nameof(CorDoIcone));
+        OnPropertyChanged(nameof(Tipo));
+    }
 
     /// <summary>O que o projeto lembra (painel, segundo terminal) e de onde sai o arranque do shell.</summary>
     public Projeto Projeto { get; }
@@ -164,8 +174,8 @@ public sealed partial class ProjetoViewModel : ObservableObject
     public string Pasta => Info.Pasta;
 
     /// <summary>O tipo (Delphi, C#, Go...) em Nerd Font, na cor do Terminal-Icons, como no cia.</summary>
-    public string Icone { get; }
-    public IBrush CorDoIcone { get; }
+    public string Icone => Cia.Icone(Info.Tipo).Glifo;
+    public IBrush CorDoIcone => new SolidColorBrush(Color.Parse(Cia.Icone(Info.Tipo).Cor));
 
     /// <summary>
     /// Da primeira base, a da BMSoft: lá o cia abre na delphi-writer, e pedido do Mantis e
@@ -715,6 +725,7 @@ public sealed partial class MainViewModel : ObservableObject
     internal async Task CarregarQuadroAsync(ProjetoViewModel p)
     {
         var git = Task.Run(() => Cia.Git(p.Pasta));
+        p.MudarTipo(Cia.Tipo(p.Pasta));
         p.TemClaudeMd = File.Exists(Path.Combine(p.Pasta, "CLAUDE.md"));
         await LerNotaAsync(p);
         await LerSessaoAsync(p);
@@ -761,8 +772,13 @@ public sealed partial class MainViewModel : ObservableObject
         var primeira = _workspace.Bases.FirstOrDefault();
 
         var novos = Cia.Projetos(_workspace.Bases)
-            .Select(info => Projetos.FirstOrDefault(p => Mesma(p.Pasta, info.Pasta)) ??
-                            new ProjetoViewModel(info, PreferenciasDe(info), Mesma(info.Base, primeira), this))
+            .Select(info =>
+            {
+                if (Projetos.FirstOrDefault(p => Mesma(p.Pasta, info.Pasta)) is not { } p)
+                    return new ProjetoViewModel(info, PreferenciasDe(info), Mesma(info.Base, primeira), this);
+                p.MudarTipo(info.Tipo);
+                return p;
+            })
             .ToList();
         novos.AddRange(Abertos.Where(p => !novos.Contains(p)));
 

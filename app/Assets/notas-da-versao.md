@@ -1,3 +1,6 @@
+## 1.0.0.40 — 08/12/2026
+- Na árvore, a pasta de projeto criada vazia e que recebe o projeto depois (o .sln, o .dproj) passa a ganhar o ícone do tipo dela, como as outras. Antes ela ficava com o ícone de pasta até o GTerm ser reaberto. O tipo é conferido de novo quando você escolhe o projeto e quando a lista de projetos é relida.
+
 ## 1.0.0.39 — 08/12/2026
 - **Horário limite**: em Configurações → Claude Code, escolha a hora de parar (17:45, por exemplo). O Claude aberto antes dela fica sabendo: antes de começar uma melhoria ou correção, ele estima se dá tempo e, se não der, faz até onde der, salva na memória o andamento (o que foi feito, o que falta e onde parou) e para. Quando o horário chega, o Claude que ainda estiver trabalhando é interrompido e recebe o pedido de salvar e parar. O que você mandar fazer depois do horário não é interrompido. Em branco, sem limite.
 

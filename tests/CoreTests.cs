@@ -1361,6 +1361,17 @@ public class JanelaTests : IDisposable
             Assert.False(financeiro.TemSessao);
             Assert.False(financeiro.TemAbertura);
 
+            // o tipo é relido com o quadro: a pasta que nasce vazia e ganha o projeto depois
+            var mudou = Projeto(vm, "GTerm");
+            var dpr = Path.Combine(PastaDoGTerm, "GTerm.dpr");
+            File.WriteAllText(dpr, "");
+            await vm.CarregarQuadroAsync(mudou);
+            Assert.Equal(Cia.Icone("delphi").Glifo, mudou.Icone);
+            Assert.Equal("Delphi", mudou.Tipo);
+            File.Delete(dpr);
+            await vm.CarregarQuadroAsync(mudou);
+            Assert.Equal(Cia.Icone("csharp").Glifo, mudou.Icone);
+
             // a pesquisa, compacta (28), fica no meio da faixa da altura do cabeçalho do cartão do
             // terminal (32), ao lado; os botões redondos ao lado dela têm a altura dela. Os outros
             // jeitos de abrir são pílulas de 24, como Projetos e Sessões em cima, e a escolhida é a acesa
