@@ -330,6 +330,12 @@ e por isso confirma antes.
   andamento e parar (`MainViewModel.PausarNoLimiteAsync`, a cada 30 s, com ou sem o cartão).
   Uma vez por aba em cada janela de 5 horas: continuar depois é escolha do usuário. O parado
   fica como está, e sem Claude trabalhando os limites nem são lidos.
+  **Horário limite** (nota do GNotas, 08/12/2026; Configurações → Claude Code,
+  `Workspace.HorarioLimite`): o Claude que sobe antes dele recebe no `--append-system-prompt`
+  o horário e a regra (estimar se a tarefa cabe; se não, fazer até onde der, salvar na memória
+  e parar), e na passagem do horário o que estiver trabalhando é interrompido como no limite
+  da sessão (`MainViewModel.PausarNoHorarioAsync`, a cada 2 s). Só na passagem: o Claude
+  aberto depois, ou mandado trabalhar depois, é escolha do usuário e fica como está.
 - **Segundo terminal** — cada projeto pode ter um shell simples embaixo do principal, num
   cartão próprio com a pasta no cabeçalho
   (`AuxiliarSessao`), sem o comando de abertura; só existe com o terminal do projeto

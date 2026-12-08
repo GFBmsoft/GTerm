@@ -1,3 +1,6 @@
+## 1.0.0.39 — 08/12/2026
+- **Horário limite**: em Configurações → Claude Code, escolha a hora de parar (17:45, por exemplo). O Claude aberto antes dela fica sabendo: antes de começar uma melhoria ou correção, ele estima se dá tempo e, se não der, faz até onde der, salva na memória o andamento (o que foi feito, o que falta e onde parou) e para. Quando o horário chega, o Claude que ainda estiver trabalhando é interrompido e recebe o pedido de salvar e parar. O que você mandar fazer depois do horário não é interrompido. Em branco, sem limite.
+
 ## 1.0.0.38 — 03/12/2026
 - **Limite da sessão do plano**: quando a Sessão (5h) do plano chega a 86%, cada Claude que estiver trabalhando é interrompido e recebe o pedido de salvar na memória o andamento da tarefa (o que foi feito, o que falta e onde parou) e parar. Isso acontece uma vez por aba em cada janela de 5 horas: se você mandar continuar, ele não interrompe de novo. O Claude parado no prompt não é mexido, e o limite vale com o cartão Consumo aberto ou fechado.
 - A engrenagem das Configurações às vezes não respondia ao clique: com o mouse parado em cima, a dica abria por cima do próprio botão e ficava com o clique. Agora a dica da engrenagem e a do convite de versão nova abrem acima do botão.

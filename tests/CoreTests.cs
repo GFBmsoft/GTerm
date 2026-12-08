@@ -2214,6 +2214,31 @@ public class JanelaTests : IDisposable
                 }
                 Foto(tela, "config-" + secao.ToLowerInvariant().Replace(' ', '-') + ".png");
             }
+
+            // horário limite errado não fecha: volta à seção dele com o erro
+            tela.Secao = "Claude Code";
+            Dispatcher.UIThread.RunJobs();
+            var horario = tela.GetVisualDescendants().OfType<TextBox>().Single(t => t.Watermark == "Ex.: 17:45");
+            var salvar = tela.GetVisualDescendants().OfType<Button>()
+                .Single(b => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(b).OfType<TextBlock>().Any(t => t.Text == "Salvar"));
+            void Salvar() => salvar.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            horario.Text = "25:00";
+            Dispatcher.UIThread.RunJobs(); // o TextChanged do Avalonia chega depois, postado
+            tela.Secao = "Terminal";
+            Salvar();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(tela.IsVisible);
+            Assert.Equal("Claude Code", tela.Secao);
+            var errado = tela.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Use hora e minuto, como 17:45.");
+            Assert.True(errado.IsVisible);
+            Foto(tela, "config-horario-errado.png");
+
+            horario.Text = "9:30";
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(errado.IsVisible);
+            Salvar();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(tela.IsVisible);
         }
         finally
         {
@@ -3420,6 +3445,81 @@ public class JanelaTests : IDisposable
             await Conferir();
             Assert.Equal(5, consultas);
             Assert.Equal(agora, sessao.PausadaNoLimite);
+            Assert.True(await Esperar(() => Pedidos() == 1), Tela(sessao));
+        }
+        finally
+        {
+            vm.EncerrarTudo();
+            janela.Close();
+        }
+    }
+
+    /// <summary>
+    /// Com horário limite, o Claude aberto antes dele o recebe no prompt de sistema, e o que
+    /// trabalha quando ele chega é interrompido com o pedido de salvar a memória e parar. Só na
+    /// passagem: o que trabalha depois dele, e o Claude aberto depois, ficam como estão.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ClaudePausadoNoHorarioLimite()
+    {
+        Assert.Equal(new TimeOnly(9, 30), MainViewModel.Horario(" 9:30 "));
+        Assert.Null(MainViewModel.Horario("25:00"));
+        Assert.Null(MainViewModel.Horario("17h45"));
+        Assert.Null(MainViewModel.Horario(""));
+
+        var ws = Montar();
+        ws.HorarioLimite = "17:45";
+        WorkspaceStore.Save(ws);
+        var janela = new MainWindow();
+        var vm = (MainViewModel)janela.DataContext!;
+        try
+        {
+            janela.Show();
+            Dispatcher.UIThread.RunJobs();
+            var hoje = DateTime.Today;
+            var agora = hoje.AddHours(17).AddMinutes(40);
+            vm.Relogio = () => agora;
+            static string Linha(TerminalSessao s) => Tela(s).Replace("\n", "");
+
+            // aberto antes do horário: o eco no lugar do Claude mostra a instrução
+            var financeiro = Projeto(vm, "Financeiro");
+            await financeiro.IniciarCommand.ExecuteAsync(null);
+            Assert.True(await Esperar(() => financeiro.Sessao is { Pid: not null }));
+            var sessao = financeiro.Sessao!;
+            Assert.True(await Esperar(() => Linha(sessao).Contains("17:45, hora local")), Tela(sessao));
+            Assert.Contains("--append-system-prompt", Linha(sessao));
+            int Pedidos() => Linha(sessao).Split("limite (17:45)").Length - 1;
+
+            // trabalhando antes do horário
+            sessao.Modelo.Send("echo rodando b> \"%GTERM_ESTADO%\"\r");
+            Assert.True(await Esperar(() => sessao.Estado == EstadoDoTerminal.Rodando));
+            await vm.PausarNoHorarioAsync();
+            await Task.Delay(700);
+            Assert.Equal(0, Pedidos());
+
+            // o horário chega com ele trabalhando: interrompido, com o pedido digitado
+            agora = hoje.AddHours(17).AddMinutes(45);
+            await vm.PausarNoHorarioAsync();
+            Assert.True(await Esperar(() => Pedidos() == 1), Tela(sessao));
+
+            // depois do horário, o Claude que sobe não recebe limite, e trabalhar é com o usuário
+            agora = hoje.AddHours(17).AddMinutes(50);
+            var notas = Projeto(vm, "Notas");
+            await notas.IniciarCommand.ExecuteAsync(null);
+            Assert.True(await Esperar(() => notas.Sessao is { Pid: not null }));
+            Assert.True(await Esperar(() => Tela(notas.Sessao!).Contains(">")), Tela(notas.Sessao!));
+            Assert.DoesNotContain("--append-system-prompt", Linha(notas.Sessao!));
+            await vm.PausarNoHorarioAsync();
+            await Task.Delay(700);
+            Assert.Equal(1, Pedidos());
+
+            // no dia seguinte, de novo
+            sessao.Modelo.Send("cls\r");
+            Assert.True(await Esperar(() => Pedidos() == 0), Tela(sessao));
+            agora = hoje.AddDays(1).AddHours(17).AddMinutes(44);
+            await vm.PausarNoHorarioAsync();
+            agora = hoje.AddDays(1).AddHours(17).AddMinutes(46);
+            await vm.PausarNoHorarioAsync();
             Assert.True(await Esperar(() => Pedidos() == 1), Tela(sessao));
         }
         finally

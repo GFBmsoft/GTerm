@@ -37,7 +37,8 @@ public sealed record GrupoEscolhido(string Nome, string Cor, string? PaiId);
 /// <param name="Fonte">Vazia usa a lista padrão.</param>
 /// <param name="PainelComando">Script do painel lateral; vazio, sem painel.</param>
 /// <param name="Avisar">Chamar a atenção quando um projeto fora da vista termina ou espera por você.</param>
-public sealed record Preferencias(string Fonte, double Tamanho, string PainelComando, bool Avisar = true);
+/// <param name="Horario">O horário limite, "17:45"; vazio, sem limite.</param>
+public sealed record Preferencias(string Fonte, double Tamanho, string PainelComando, bool Avisar = true, string Horario = "");
 
 /// <summary>Uma linha da árvore: o título de um grupo ou um projeto dentro dele.</summary>
 public abstract partial class LinhaDaArvore : ObservableObject
@@ -644,6 +645,7 @@ public sealed partial class MainViewModel : ObservableObject
         _vigiaDasRevisoes.Tick += (_, _) =>
         {
             _ = LerRevisoesAsync();
+            _ = PausarNoHorarioAsync();
 
             // o limite da sessão do plano a cada 30 s
             if (++tiques % 15 == 0) _ = PausarNoLimiteAsync();
@@ -1419,7 +1421,11 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
 
-        return Arranque.DoClaude(p.Projeto, claude, abertura.Argumentos);
+        // o Claude que sobe antes do horário limite sabe dele. Depois, quem mandou abrir foi o usuário
+        var argumentos = abertura.Argumentos;
+        if (HorarioLimite is { } h && agora < agora.Date + h.ToTimeSpan())
+            argumentos = (argumentos + $" --append-system-prompt \"{InstrucaoDoHorario(h)}\"").TrimStart();
+        return Arranque.DoClaude(p.Projeto, claude, argumentos);
     }
 
     private void AbrirAuxiliar(ProjetoViewModel p)
@@ -1510,7 +1516,7 @@ public sealed partial class MainViewModel : ObservableObject
         var contas = ClaudeHooks.Contas(Array.Empty<string>());
         var novas = await _dialogos.PreferenciasAsync(
             new Preferencias(_workspace.Fonte ?? "", _workspace.TamanhoDaFonte, _workspace.PainelComando ?? "",
-                _workspace.AvisarAtencao),
+                _workspace.AvisarAtencao, _workspace.HorarioLimite ?? ""),
             contas);
         if (novas is null) return;
 
@@ -1518,6 +1524,7 @@ public sealed partial class MainViewModel : ObservableObject
         _workspace.TamanhoDaFonte = Math.Clamp(novas.Tamanho, 8, 32);
         _workspace.PainelComando = novas.PainelComando.Trim();
         _workspace.AvisarAtencao = novas.Avisar;
+        _workspace.HorarioLimite = Horario(novas.Horario) is { } h ? Hora(h) : "";
         Salvar();
         OnPropertyChanged(nameof(Fonte));
         OnPropertyChanged(nameof(TamanhoDaFonte));

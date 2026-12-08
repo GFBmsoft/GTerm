@@ -344,7 +344,6 @@ public sealed partial class MainViewModel
     internal async Task PausarNoLimiteAsync()
     {
         if (_vendoLimite) return;
-        bool Trabalhando(TerminalSessao s) => s.Estado == EstadoDoTerminal.Rodando && !s.Encerrada;
         var abas = Abertos.Select(p => p.Sessao).OfType<TerminalSessao>().Where(Trabalhando).ToList();
         if (abas.Count == 0) return;
 
@@ -373,5 +372,49 @@ public sealed partial class MainViewModel
         {
             _vendoLimite = false;
         }
+    }
+
+    private static bool Trabalhando(TerminalSessao s) => s.Estado == EstadoDoTerminal.Rodando && !s.Encerrada;
+
+    /// <summary>O horário limite de cada dia (<see cref="Models.Workspace.HorarioLimite"/>); null, sem limite.</summary>
+    internal TimeOnly? HorarioLimite => Horario(_workspace.HorarioLimite);
+
+    /// <summary>"17:45" ou "9:30"; qualquer outra coisa, o vazio também, é null.</summary>
+    public static TimeOnly? Horario(string? texto) =>
+        TimeOnly.TryParseExact((texto ?? "").Trim(), "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h : null;
+
+    public static string Hora(TimeOnly h) => h.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>Vai no prompt de sistema do Claude que sobe antes do horário limite.</summary>
+    public static string InstrucaoDoHorario(TimeOnly h) =>
+        $"Horário limite de trabalho: {Hora(h)}, hora local. Antes de começar uma melhoria ou correção, confira a hora " +
+        "e estime se ela cabe até lá: se couber, faça; se não couber, faça até onde der, salve na memória o andamento " +
+        "(o que foi feito, o que falta e onde parou) e pare antes do horário. Depois dele, só comece ou continue uma " +
+        "tarefa se eu pedir.";
+
+    /// <summary>O que o GTerm digita no Claude que ainda trabalha quando o horário limite chega.</summary>
+    public static string PedidoDoHorario(TimeOnly h) =>
+        $"Chegou o horário limite ({Hora(h)}): salve na memória o andamento desta tarefa " +
+        "(o que foi feito, o que falta e onde parou) e pare, sem continuar até eu pedir.";
+
+    private DateTime? _horarioConferido;
+
+    /// <summary>
+    /// Na passagem do horário limite, cada Claude que estiver trabalhando é interrompido e recebe
+    /// o <see cref="PedidoDoHorario"/>, como no limite da sessão. Só na passagem: o trabalho dado
+    /// depois do horário, ou ao Claude aberto depois dele, foi o usuário quem mandou.
+    /// </summary>
+    internal Task PausarNoHorarioAsync()
+    {
+        var agora = Relogio();
+        var antes = _horarioConferido ?? agora;
+        _horarioConferido = agora;
+        if (HorarioLimite is not { } h) return Task.CompletedTask;
+
+        var limite = agora.Date + h.ToTimeSpan();
+        if (antes >= limite || agora < limite) return Task.CompletedTask;
+        var pedido = PedidoDoHorario(h);
+        return Task.WhenAll(Abertos.Select(p => p.Sessao).OfType<TerminalSessao>().Where(Trabalhando)
+            .Select(s => s.InterromperAsync(pedido)).ToList());
     }
 }

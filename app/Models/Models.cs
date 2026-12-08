@@ -140,6 +140,12 @@ public sealed class Workspace
     /// </summary>
     public bool AvisarAtencao { get; set; } = true;
 
+    /// <summary>
+    /// O horário limite de cada dia, "17:45" (nota do GNotas, 08/12/2026): o Claude aberto antes
+    /// dele sabe dele, e o que trabalha quando ele chega é pausado. Vazio, sem limite.
+    /// </summary>
+    public string HorarioLimite { get; set; } = "";
+
     /// <summary>Quando a API do GitHub foi consultada pela última vez, e o que ela disse.</summary>
     public string UltimaChecagem { get; set; } = "";
     public string UltimaTagVista { get; set; } = "";
