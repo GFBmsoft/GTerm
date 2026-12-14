@@ -696,6 +696,8 @@ public sealed partial class MainViewModel : ObservableObject
         Visto();
         OnPropertyChanged(nameof(MostrarParado));
         if (value is { Sessao: null }) _ = CarregarQuadroAsync(value);
+        // aberto, sem quadro: o tipo é relido mesmo assim (o Claude pode ter criado o .sln na pasta vazia)
+        else value?.MudarTipo(Cia.Tipo(value.Pasta));
     }
 
     partial void OnLinhaSelecionadaChanged(LinhaDaArvore? value)

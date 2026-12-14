@@ -1496,6 +1496,19 @@ public class JanelaTests : IDisposable
             vm.SelecionarPorNumero(9);
             Assert.Same(financeiro, vm.Selecionado);
 
+            // aberto não lê o quadro, mas escolher relê o tipo: o Claude aberto na pasta é quem
+            // cria o projeto nela
+            var dprDoFinanceiro = Path.Combine(Financeiro, "Financeiro.dpr");
+            File.Delete(dprDoFinanceiro);
+            vm.Selecionado = gterm;
+            vm.Selecionado = financeiro;
+            Assert.Equal(Cia.Icone("pasta").Glifo, financeiro.Icone);
+            File.WriteAllText(dprDoFinanceiro, "");
+            vm.Selecionado = gterm;
+            vm.Selecionado = financeiro;
+            Assert.Equal(Cia.Icone("delphi").Glifo, financeiro.Icone);
+            Assert.Equal("Delphi", financeiro.Tipo);
+
             // o quadro do cia num projeto com CLAUDE.md, aberto pelo cia há pouco, num pedido.
             // O git e a sessão vêm postos à mão: a sessão estaria na conta do Claude de verdade
             var notas = Projeto(vm, "Notas");

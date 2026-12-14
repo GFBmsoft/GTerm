@@ -1,3 +1,6 @@
+## 1.0.0.41 — 14/12/2026
+- O ícone do tipo também aparece na pasta de projeto que ganha o projeto com o Claude aberto nela (o Claude cria o .sln ou o .dproj na pasta vazia). Na 1.0.0.40 isso só valia com o projeto parado: com o Claude aberto, a pasta ficava com o ícone de pasta. Agora o tipo é conferido de novo sempre que você escolhe o projeto, aberto ou não.
+
 ## 1.0.0.40 — 08/12/2026
 - Na árvore, a pasta de projeto criada vazia e que recebe o projeto depois (o .sln, o .dproj) passa a ganhar o ícone do tipo dela, como as outras. Antes ela ficava com o ícone de pasta até o GTerm ser reaberto. O tipo é conferido de novo quando você escolhe o projeto e quando a lista de projetos é relida.
 
