@@ -9,6 +9,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -571,6 +572,42 @@ public class CiaTests : IDisposable
             projetos.Select(p => p.Tipo));
         Assert.All(projetos, p => Assert.Equal(b, p.Base));
         Assert.Equal(char.ConvertFromUtf32(0xF0B0B), Cia.Icone("delphi").Glifo);
+    }
+
+    /// <summary>
+    /// Pasta sem tipo que junta projetos (Tools, Testes64) abre na árvore: o que ela tem dentro
+    /// vem como projeto da mesma base. Projeto com subpasta (Win32) não abre, nem a pasta que só
+    /// tem pasta oculta. A pasta de dentro lembrada (um favorito) se acha pelo caminho.
+    /// </summary>
+    [Fact]
+    public void PastaSemTipoComSubpastasAbreComoNoExplorer()
+    {
+        var b = Path.Combine(_raiz, "DBISAM");
+        Directory.CreateDirectory(Path.Combine(b, "Tools", "FixRec", "Win32"));
+        File.WriteAllText(Path.Combine(b, "Tools", "FixRec", "FixRec.dpr"), "");
+        Directory.CreateDirectory(Path.Combine(b, "Tools", "Velhos", "Bina"));
+        Directory.CreateDirectory(Path.Combine(b, "Docs"));
+        Directory.CreateDirectory(Path.Combine(b, "SoGit", ".git")).Attributes |= FileAttributes.Hidden;
+
+        var projetos = Cia.Projetos(new[] { b });
+        Assert.Equal(new[] { "Docs", "SoGit", "Tools" }, projetos.Select(p => p.Nome));
+        Assert.Equal(new[] { false, false, true }, projetos.Select(p => p.Subpastas));
+
+        var tools = projetos.Single(p => p.Nome == "Tools");
+        var dentro = Cia.Dentro(tools.Pasta, tools.Base);
+        Assert.Equal(new[] { "FixRec", "Velhos" }, dentro.Select(p => p.Nome));
+        Assert.Equal(new[] { "delphi", "pasta" }, dentro.Select(p => p.Tipo));
+        Assert.Equal(new[] { false, true }, dentro.Select(p => p.Subpastas)); // o Win32 do FixRec não conta
+        Assert.All(dentro, p => Assert.Equal(b, p.Base));
+        Assert.Empty(Cia.Dentro(Path.Combine(b, "não-existe"), b));
+
+        var fixRec = Path.Combine(b, "Tools", "FixRec");
+        Assert.Equal(dentro[0], Cia.PastaDeDentro(fixRec + "\\", new[] { _raiz + "\\outra", b + "\\" }));
+        Assert.Null(Cia.PastaDeDentro(tools.Pasta, new[] { b })); // o primeiro nível vem da base
+        Assert.Null(Cia.PastaDeDentro(Path.Combine(b, "Tools", "Sumiu"), new[] { b }));
+        Assert.Null(Cia.PastaDeDentro(fixRec, new[] { Path.Combine(_raiz, "Private") }));
+        Directory.CreateDirectory(b + "X\\Tools\\FixRec");
+        Assert.Null(Cia.PastaDeDentro(b + "X\\Tools\\FixRec", new[] { b })); // DBISAMX não é a base DBISAM
     }
 
     /// <summary>
@@ -1789,6 +1826,213 @@ public class JanelaTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(new[] { PastaDoGTerm, Notas, Financeiro }, Cia.LerEstado(Estado)!.Favoritos);
             Assert.Equal("Notas", vm.Selecionado?.Nome);
+        }
+        finally
+        {
+            vm.EncerrarTudo();
+            janela.Close();
+        }
+    }
+
+    /// <summary>
+    /// A pasta sem tipo com projetos dentro (nota do GNotas, 15/12/2026: Tools, Testes64, Todos
+    /// os Projetos BM) abre na árvore como no Explorer: pela seta, por → e ←. O que está dentro
+    /// é projeto da base: abre como o cia abriria pelo caminho, vira favorito e a pesquisa acha.
+    /// A árvore lembra as pastas abertas, e o favorito de dentro continua com a pasta fechada e
+    /// com o app aberto de novo.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task PastaComProjetosDentroAbreNaArvore()
+    {
+        Montar();
+        var tools = Path.Combine(Bmsoft, "Tools");
+        var fixRec = Path.Combine(tools, "FixRec");
+        Directory.CreateDirectory(Path.Combine(fixRec, "Win32"));
+        File.WriteAllText(Path.Combine(fixRec, "FixRec.dpr"), "");
+        Directory.CreateDirectory(Path.Combine(tools, "Velhos", "Bina"));
+
+        var janela = new MainWindow();
+        var vm = (MainViewModel)janela.DataContext!;
+        var base_ = "base:" + Bmsoft;
+        LinhaDoProjeto Linha(string nome) =>
+            vm.Linhas.OfType<LinhaDoProjeto>().Single(l => l.Grupo == base_ && l.Projeto.Nome == nome);
+        Button Seta(string nome) => janela.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Classes.Contains("seta") && b.DataContext == Linha(nome));
+        TextBlock Icone(string nome) => janela.GetVisualDescendants().OfType<TextBlock>()
+            .Single(t => t.Classes.Contains("nerd") && t.DataContext == Linha(nome));
+        double X(Visual v) => v.TranslatePoint(default, janela)!.Value.X;
+        void Clicar(Button b)
+        {
+            Dispatcher.UIThread.RunJobs(); // a linha pode ter descido com a árvore remontada
+            var meio = b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), janela)!.Value;
+            janela.MouseDown(meio, MouseButton.Left);
+            janela.MouseUp(meio, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        try
+        {
+            janela.Show();
+            Titulo(vm, "DBISAM").AlternarCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            // fechada, a base mostra só o primeiro nível, como o cia; a seta só na pasta sem tipo,
+            // no recuo, e os ícones do mesmo nível continuam alinhados
+            Assert.Equal(new[] { "Financeiro", "Notas", "Tools" }, Nomes(vm, base_));
+            Assert.Equal(3, Titulo(vm, "DBISAM").Contagem);
+            Assert.True(Linha("Tools").TemSeta);
+            Assert.False(Linha("Financeiro").TemSeta);
+            Assert.True(Seta("Tools").IsEffectivelyVisible);
+            Assert.False(Seta("Financeiro").IsVisible);
+            Assert.Equal(X(Icone("Financeiro")), X(Icone("Tools")));
+            Assert.True(X(Seta("Tools")) + Seta("Tools").Bounds.Width <= X(Icone("Tools")));
+            Assert.True(X(Seta("Tools")) > X(janela.FindControl<ListBox>("Lista")!));
+
+            // a seta abre: o que está dentro vem embaixo, um nível adiante. O FixRec (Delphi, com
+            // o Win32 dentro) não abre; a pasta Velhos abre
+            Clicar(Seta("Tools"));
+            Assert.Equal(new[] { "Financeiro", "Notas", "Tools", "FixRec", "Velhos" }, Nomes(vm, base_));
+            Assert.Equal(3, Titulo(vm, "DBISAM").Contagem);
+            Assert.True(Linha("Tools").Aberta);
+            Assert.Equal(1, Linha("FixRec").Nivel);
+            Assert.False(Linha("FixRec").TemSeta);
+            Assert.True(Linha("Velhos").TemSeta);
+            Assert.Equal(new[] { tools }, WorkspaceStore.Load().PastasAbertas);
+            Assert.Equal("Financeiro", vm.Selecionado?.Nome); // a seta não escolhe a linha
+            Assert.Equal(X(Icone("Tools")) + 14, X(Icone("FixRec")));
+            Foto(janela, "pastas.png");
+
+            // → abre e ← fecha a pasta da linha escolhida
+            var velhos = janela.GetVisualDescendants().OfType<ListBoxItem>().Single(i => i.DataContext == Linha("Velhos"));
+            var nome = velhos.TranslatePoint(new Point(velhos.Bounds.Width / 2, velhos.Bounds.Height / 2), janela)!.Value;
+            janela.MouseDown(nome, MouseButton.Left);
+            janela.MouseUp(nome, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Velhos", vm.Selecionado?.Nome);
+            janela.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[] { "Financeiro", "Notas", "Tools", "FixRec", "Velhos", "Bina" }, Nomes(vm, base_));
+            Assert.Equal(2, Linha("Bina").Nivel);
+            Assert.Same(Linha("Velhos"), vm.LinhaSelecionada);
+            janela.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[] { "Financeiro", "Notas", "Tools", "FixRec", "Velhos" }, Nomes(vm, base_));
+
+            // o de dentro é projeto da base: na DBISAM o Claude abre na /delphi-writer, como o cia
+            // decide pelo caminho, e ele vira favorito
+            var projeto = Projeto(vm, "FixRec");
+            Assert.True(projeto.EhDaBmsoft);
+            projeto.FavoritarCommand.Execute(null);
+            Assert.Equal(new[] { "Financeiro", "FixRec" }, Nomes(vm, MainViewModel.GrupoFavoritos));
+            Assert.Equal(new[] { Financeiro, fixRec }, Cia.LerEstado(Estado)!.Favoritos);
+
+            // a pasta fechada e o app aberto de novo: o favorito continua, com o número dele, e a
+            // pesquisa acha, com a pasta de cima ao lado
+            PointerEventArgs? apertou = null;
+            Seta("Tools").AddHandler(InputElement.PointerPressedEvent, (_, e) => apertou = e, RoutingStrategies.Tunnel, handledEventsToo: true);
+            Clicar(Seta("Tools"));
+            Assert.Equal(new[] { "Financeiro", "Notas", "Tools" }, Nomes(vm, base_));
+            Assert.Equal(new[] { "Financeiro", "FixRec" }, Nomes(vm, MainViewModel.GrupoFavoritos));
+            var outra = new MainViewModel(new Dialogos());
+            Assert.Equal(new[] { "Financeiro", "FixRec" }, Nomes(outra, MainViewModel.GrupoFavoritos));
+            Assert.Equal("2", outra.Linhas.OfType<LinhaDoProjeto>().Single(l => l.Projeto.Nome == "FixRec").Extra);
+            // da pasta fechada não se lê nada: ficam só as lembradas, o favorito e a última à vista
+            Assert.Equal(new[] { "Financeiro", "FixRec", "GTerm", "Notas", "Tools", "Velhos" }, outra.Projetos.Select(p => p.Nome).Order());
+            Assert.Equal("Velhos", outra.Selecionado?.Nome);
+            outra.Filtro = "fix";
+            Assert.Equal(new[] { "FixRec" }, Nomes(outra, MainViewModel.GrupoResultados));
+            Assert.Equal("Tools", outra.Linhas.OfType<LinhaDoProjeto>().Single().Extra);
+
+            // o duplo clique na seta, de quem vem do Explorer, não sobe o Claude na pasta: o Avalonia
+            // não repassa o segundo clique ao botão, e a lista o recebe como o duplo clique da linha
+            var pasta = Projeto(vm, "Tools");
+            Seta("Tools").RaiseEvent(new TappedEventArgs(Gestures.DoubleTappedEvent, apertou!));
+            Assert.Null(pasta.IniciarCommand.ExecutionTask);
+            janela.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Tools" && t.DataContext == Linha("Tools"))
+                .RaiseEvent(new TappedEventArgs(Gestures.DoubleTappedEvent, apertou!));
+            Assert.True(await Esperar(() => pasta.Sessao is not null)); // no nome, sobe
+
+            // num grupo do usuário, o de dentro sai da pasta de cima
+            Linha("Tools").AlternarPastaCommand.Execute(null);
+            var fiscal = vm.CriarGrupo("Fiscal");
+            vm.MoverProjeto(projeto, fiscal);
+            Assert.Equal(new[] { "FixRec" }, Nomes(vm, fiscal));
+            Assert.Equal(new[] { "Financeiro", "Notas", "Tools", "Velhos" }, Nomes(vm, base_));
+        }
+        finally
+        {
+            vm.EncerrarTudo();
+            janela.Close();
+        }
+    }
+
+    /// <summary>
+    /// O segundo terminal embaixo ou ao lado do principal, com o divisor entre os dois para
+    /// arrastar (nota do GNotas, 15/12/2026). A parte de cada um e o lado ficam gravados, e sem o
+    /// segundo terminal o principal volta a ter a área inteira.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task SegundoTerminalEmbaixoOuAoLadoComDivisor()
+    {
+        Montar();
+        var janela = new MainWindow();
+        var vm = (MainViewModel)janela.DataContext!;
+        var principal = janela.FindControl<Border>("Cartao")!;
+        var segundo = janela.FindControl<Border>("CartaoDoAuxiliar")!;
+        var divisor = janela.FindControl<GridSplitter>("DivisorDoAuxiliar")!;
+        Rect Onde(Visual v) => new(v.TranslatePoint(default, janela)!.Value, v.Bounds.Size);
+        try
+        {
+            janela.Show();
+            var financeiro = Projeto(vm, "Financeiro");
+            await financeiro.IniciarCommand.ExecuteAsync(null);
+            await vm.AlternarAuxiliarCommand.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+
+            // embaixo, como sempre foi, com 30% da altura e o divisor no vão de 8 entre os cartões
+            var (p, s, d) = (Onde(principal), Onde(segundo), Onde(divisor));
+            Assert.False(vm.AuxiliarAoLado);
+            Assert.Equal(p.X, s.X);
+            Assert.Equal(p.Width, s.Width);
+            Assert.Equal(p.Bottom, d.Y);
+            Assert.Equal(8, d.Height);
+            Assert.Equal(d.Bottom, s.Y);
+            Assert.Equal(0.3, s.Height / (p.Height + s.Height), 2);
+
+            // o divisor arrastado 80 para cima: o segundo cresce, e a parte dele fica gravada
+            var meio = d.Center;
+            janela.MouseDown(meio, MouseButton.Left);
+            janela.MouseMove(meio - new Point(0, 40), RawInputModifiers.LeftMouseButton);
+            janela.MouseMove(meio - new Point(0, 80), RawInputModifiers.LeftMouseButton);
+            janela.MouseUp(meio - new Point(0, 80), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            (p, s) = (Onde(principal), Onde(segundo));
+            Assert.Equal(d.Height, Onde(divisor).Height);
+            Assert.True(s.Height > 0.3 * (p.Height + s.Height) + 60, $"o segundo ficou com {s.Height} de {p.Height + s.Height}");
+            Assert.Equal(s.Height / (p.Height + s.Height), WorkspaceStore.Load().ParteDoAuxiliar, 2);
+            var parte = vm.ParteDoAuxiliar;
+
+            // ao lado: a mesma parte, na largura, e o botão passa a oferecer o embaixo
+            var virar = janela.FindControl<Button>("VirarAuxiliar")!;
+            Assert.Equal(Glifos.AoLado, virar.GetVisualDescendants().OfType<TextBlock>().Single().Text);
+            virar.Command!.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            (p, s, d) = (Onde(principal), Onde(segundo), Onde(divisor));
+            Assert.True(WorkspaceStore.Load().AuxiliarAoLado);
+            Assert.Equal(Glifos.Embaixo, virar.GetVisualDescendants().OfType<TextBlock>().Single().Text);
+            Assert.Equal(p.Y, s.Y);
+            Assert.Equal(p.Height, s.Height);
+            Assert.Equal(p.Right, d.X);
+            Assert.Equal(8, d.Width);
+            Assert.Equal(d.Right, s.X);
+            Assert.Equal(parte, s.Width / (p.Width + s.Width), 2);
+            Foto(janela, "auxiliar-ao-lado.png");
+
+            // o projeto sem segundo terminal: o principal fica com a área inteira
+            var area = Onde(janela.FindControl<Grid>("AreaDosTerminais")!);
+            vm.Ver(Projeto(vm, "Notas"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(segundo.IsVisible);
+            Assert.Equal(area, Onde(principal));
         }
         finally
         {

@@ -109,6 +109,14 @@
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
+    <!-- o divisor entre o terminal e o segundo terminal é o vão de 8 entre os cartões: some na
+         janela e acende com o mouse em cima, que vira a seta de redimensionar -->
+    <Style Selector="GridSplitter.divisor">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="GridSplitter.divisor:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+    </Style>
     <Style Selector="Border.cabecalho">
       <Setter Property="Height" Value="28" />
       <Setter Property="Padding" Value="12,0" />
@@ -179,6 +187,18 @@
     <Style Selector="Button.estrela.favorito">
       <Setter Property="Opacity" Value="1" />
       <Setter Property="Foreground" Value="{DynamicResource Yellow}" />
+    </Style>
+
+    <!-- a seta da pasta sem tipo, a mesma dos títulos dos grupos, no recuo à esquerda do ícone:
+         a margem negativa a leva para lá sem alargar a coluna dele -->
+    <Style Selector="Button.seta">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Margin" Value="-15,0,1,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="FontSize" Value="8" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFaint}" />
     </Style>
 
     <!-- no cabeçalho do cartão do terminal as pílulas ficam quietas: são nove, cada uma na sua cor, e
@@ -496,6 +516,12 @@
                   <!-- o tipo do projeto, como no cia: os glifos são da Nerd Font do terminal -->
                   <TextBlock Grid.Column="0" Classes="nerd" Text="{Binding Projeto.Icone}" Foreground="{Binding Projeto.CorDoIcone}"
                              FontSize="13" Width="16" Margin="0,0,7,0" VerticalAlignment="Center" />
+
+                  <!-- a pasta sem tipo abre como no Explorer (também com → e ←). A seta fica no recuo,
+                       à esquerda do ícone: com ou sem ela, os ícones do mesmo nível ficam alinhados -->
+                  <Button Grid.Column="0" Classes="simbolo seta" Content="{Binding Seta}" IsVisible="{Binding TemSeta}"
+                          Command="{Binding AlternarPastaCommand}"
+                          ToolTip.Tip="As pastas de dentro, como no Explorer: → abre, ← fecha" />
                   <TextBlock Grid.Column="1" Text="{Binding Projeto.Nome}" VerticalAlignment="Center" Margin="0,0,6,0"
                              Classes.atencao="{Binding Projeto.PedeAtencao}" TextTrimming="CharacterEllipsis" />
 
@@ -649,9 +675,13 @@
       </Button>
     </Grid>
 
-    <!-- os cartões: o do terminal, e, quando abertos, o do segundo terminal embaixo dele e o do
-         painel ao lado, cada um na sua moldura -->
-    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" RowDefinitions="*,Auto" Margin="10,0,10,10">
+    <!-- os cartões: o do terminal, e, quando abertos, o do segundo terminal embaixo ou ao lado dele e
+         o do painel ao lado, cada um na sua moldura -->
+    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" Margin="10,0,10,10">
+
+      <!-- o terminal e o segundo terminal, com o divisor entre os dois para arrastar (nota do GNotas,
+           15/12/2026). Em linhas ou em colunas: quem monta é a MainWindow.ArrumarTerminais -->
+      <Grid x:Name="AreaDosTerminais">
 
       <!-- o terminal encaixado num cartão, um tom acima da janela. O recorte arredonda também o
            conteúdo do terminal, e o contorno vai por cima (os dois Border do fim): neutro sem aba,
@@ -1050,17 +1080,27 @@
       </Grid>
       </Border>
 
-      <!-- segundo terminal do projeto, num cartão embaixo do principal: um shell simples, para o
-           build ou o git que não podem esperar o Claude terminar -->
-      <Border Grid.Row="1" Grid.Column="0" Classes="cartao" Height="258" Margin="0,8,0,0"
-              IsVisible="{Binding AuxiliarVisivel}">
+      <GridSplitter x:Name="DivisorDoAuxiliar" Classes="divisor" IsVisible="{Binding AuxiliarVisivel}"
+                    ToolTip.Tip="Arraste para dividir o lugar entre o terminal e o segundo terminal" />
+
+      <!-- segundo terminal do projeto, num cartão embaixo ou ao lado do principal: um shell simples,
+           para o build ou o git que não podem esperar o Claude terminar -->
+      <Border x:Name="CartaoDoAuxiliar" Classes="cartao" IsVisible="{Binding AuxiliarVisivel}">
         <Grid RowDefinitions="Auto,*">
-          <Border Classes="cabecalho">
-            <StackPanel Classes="comIcone" Spacing="8">
-              <TextBlock Classes="glifo cinza" Text="{x:Static c:Glifos.Terminal}" />
-              <TextBlock Text="Terminal" />
-              <TextBlock Text="{Binding Selecionado.Pasta}" Classes="faint" FontSize="11" />
-            </StackPanel>
+          <Border Classes="cabecalho" Padding="12,0,3,0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <StackPanel Classes="comIcone" Spacing="8">
+                <TextBlock Classes="glifo cinza" Text="{x:Static c:Glifos.Terminal}" />
+                <TextBlock Text="Terminal" />
+              </StackPanel>
+              <!-- ao lado o cartão é estreito: o caminho encurta antes do botão -->
+              <TextBlock Grid.Column="1" Text="{Binding Selecionado.Pasta}" Classes="faint" FontSize="11" Margin="8,0,6,0"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="2" x:Name="VirarAuxiliar" Classes="redonda pequena cinza" VerticalAlignment="Center"
+                      Command="{Binding VirarAuxiliarCommand}" ToolTip.Tip="{Binding DicaDeVirarAuxiliar}">
+                <TextBlock Classes="glifo" Text="{Binding GlifoDeVirarAuxiliar}" FontSize="11" />
+              </Button>
+            </Grid>
           </Border>
           <ItemsControl Grid.Row="1" x:Name="Auxiliares" ItemsSource="{Binding Auxiliares}" Margin="12,8,4,9">
             <ItemsControl.ItemsPanel>
@@ -1080,10 +1120,11 @@
           </ItemsControl>
         </Grid>
       </Border>
+      </Grid>
 
       <!-- painel lateral (o consumo do Claude, por exemplo), num cartão ao lado: outro terminal,
            estreito, rodando o script das preferências na pasta e na conta do projeto -->
-      <Border Grid.Column="1" Grid.RowSpan="2" Classes="cartao" Width="330" Margin="8,0,0,0"
+      <Border Grid.Column="1" Classes="cartao" Width="330" Margin="8,0,0,0"
               IsVisible="{Binding PainelVisivel}">
         <Grid RowDefinitions="Auto,*">
           <Border Classes="cabecalho">
@@ -1114,7 +1155,7 @@
       <!-- o consumo do Claude, num cartão ao lado do terminal: o que o ctop -Slim mostrava no painel
            lateral do cia, lido aqui dos mesmos arquivos e sem terminal nenhum. De cima para baixo, o
            contexto da conversa, os limites do plano, os tokens da sessão e o projeto dia a dia -->
-      <Border Grid.Column="2" Grid.RowSpan="2" x:Name="CartaoDoConsumo" Classes="cartao" Width="286" Margin="8,0,0,0"
+      <Border Grid.Column="2" x:Name="CartaoDoConsumo" Classes="cartao" Width="286" Margin="8,0,0,0"
               IsVisible="{Binding ConsumoVisivel}">
         <Grid RowDefinitions="Auto,*" DataContext="{Binding Consumo}">
           <Border Classes="cabecalho">

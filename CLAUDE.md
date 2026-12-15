@@ -163,6 +163,14 @@ e por isso confirma antes.
   uma rolagem a cada vez que a linha muda de lugar, com o lugar daquele instante, e soltar
   um projeto num subgrupo levava a lista até o fim e de volta. Quem rola é a janela, uma
   vez, quando a escolha muda.
+  Pasta sem tipo com subpastas (Tools, Testes64; nota do GNotas, 15/12/2026) abre como no
+  Explorer, só nas bases e nos grupos: seta no recuo à esquerda do ícone, → e ←. O que tem dentro
+  é projeto da mesma base (`Cia.Dentro`), lido ao abrir; `Workspace.PastasAbertas` lembra as
+  abertas. Com a de cima fechada, a de dentro só existe se for lembrada (favorita, recente, num
+  grupo, oculta, a última à vista: `LembradasDeDentro`). O cia lista só o primeiro nível, e o
+  usuário quis assim: o favorito de dentro não aparece no dashboard, os `[n]` dele divergem dos
+  daqui depois desse favorito, e favoritar pelo cia o apaga do arquivo. Duplo clique em botão da
+  linha não abre o Claude: o Avalonia não repassa o segundo clique ao botão, e a lista o recebia.
   Os favoritos são todos numerados, como o `[n]` do cia; Ctrl+1..9 vão aos nove primeiros, e o grupo só aparece com algum à vista. A ordem deles muda arrastando a linha nos
   Favoritos (a linha acompanha o mouse e a ordem só é gravada ao soltar), com Alt+↑/↓ ou
   pelo menu. O menu do clique direito é montado na hora (`MainWindow.MenuDe`), porque o
@@ -336,10 +344,12 @@ e por isso confirma antes.
   e parar), e na passagem do horário o que estiver trabalhando é interrompido como no limite
   da sessão (`MainViewModel.PausarNoHorarioAsync`, a cada 2 s). Só na passagem: o Claude
   aberto depois, ou mandado trabalhar depois, é escolha do usuário e fica como está.
-- **Segundo terminal** — cada projeto pode ter um shell simples embaixo do principal, num
-  cartão próprio com a pasta no cabeçalho
+- **Segundo terminal** — cada projeto pode ter um shell simples embaixo ou ao lado do
+  principal, num cartão próprio com a pasta no cabeçalho
   (`AuxiliarSessao`), sem o comando de abertura; só existe com o terminal do projeto
-  iniciado e é encerrado junto com ele. Abre e fecha na pílula "Terminal" do canto (acesa
+  iniciado e é encerrado junto com ele. A bolinha do cabeçalho dele troca o lado, e o divisor
+  no vão entre os dois arrasta (nota do GNotas, 15/12/2026): `Workspace.AuxiliarAoLado` e
+  `ParteDoAuxiliar`, da janela e não do projeto, montados em `MainWindow.ArrumarTerminais`. Abre e fecha na pílula "Terminal" do canto (acesa
   enquanto aberto); a do painel lateral, "Painel", é igual.
 - **No terminal, como no Windows Terminal** (vindos do omux) — arquivo solto cola o caminho,
   entre aspas se tiver espaço; colar (Ctrl+V ou arquivo) vai entre `ESC[200~` e `ESC[201~`

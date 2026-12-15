@@ -73,8 +73,10 @@ public sealed partial class MainViewModel
                 if (porPasta.TryGetValue(pasta, out var p) && visivel(p) && colocados.Add(p))
                     porGrupo[g.Id].Add(p);
 
+        // na base, o primeiro nível, como no cia: o que está mais para dentro aparece na pasta de cima
         foreach (var g in todos.Where(g => EhBase(g.Id)))
-            porGrupo[g.Id].AddRange(Projetos.Where(p => IdDaBase(p.Info.Base) == g.Id && visivel(p) && !colocados.Contains(p)));
+            porGrupo[g.Id].AddRange(Projetos.Where(p => IdDaBase(p.Info.Base) == g.Id && Mesma(System.IO.Path.GetDirectoryName(p.Pasta), p.Info.Base) &&
+                                                        visivel(p) && !colocados.Contains(p)));
 
         // a mesma comparação da pasta do cia (Cia.Projetos), para o grupo e a base concordarem
         foreach (var lista in porGrupo.Values)

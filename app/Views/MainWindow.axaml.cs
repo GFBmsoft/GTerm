@@ -109,6 +109,13 @@ public partial class MainWindow : Window, IDialogService
                 _vm.MoverFavorito(favorito.Projeto, e.Key == Key.Up ? -1 : 1);
                 e.Handled = true;
             }
+            // → abre a pasta sem tipo e ← fecha, como na árvore do Explorer
+            else if (e.KeyModifiers == KeyModifiers.None && e.Key is Key.Left or Key.Right &&
+                     _vm.LinhaSelecionada is LinhaDoProjeto { TemSeta: true } pasta && pasta.Aberta != (e.Key == Key.Right))
+            {
+                pasta.AlternarPastaCommand.Execute(null);
+                e.Handled = true;
+            }
         }, RoutingStrategies.Tunnel);
         ArrasteNaArvore.Habilitar(lista, _vm);
 
@@ -133,6 +140,8 @@ public partial class MainWindow : Window, IDialogService
         lista.AddHandler(PointerPressedEvent, (_, _) => _pelasSetas = false, RoutingStrategies.Tunnel);
         lista.DoubleTapped += (_, e) =>
         {
+            // dois cliques num botão da linha (a seta da pasta, a estrela) são dois cliques nele
+            if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } botao && !botao.Classes.Contains("grupo")) return;
             if ((e.Source as Control)?.DataContext is LinhaDoProjeto l) l.Projeto.IniciarCommand.Execute(null);
             else if ((e.Source as Control)?.DataContext is LinhaDaSessao s) s.RetomarCommand.Execute(null);
         };
@@ -160,6 +169,24 @@ public partial class MainWindow : Window, IDialogService
             e.Handled = true;
         }, RoutingStrategies.Tunnel);
 
+        // o segundo terminal embaixo ou ao lado, no tamanho que o divisor deixou
+        ArrumarTerminais();
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MainViewModel.AuxiliarVisivel) or nameof(MainViewModel.AuxiliarAoLado))
+                ArrumarTerminais();
+        };
+        var divisor = this.FindControl<GridSplitter>("DivisorDoAuxiliar")!;
+        divisor.DragCompleted += (_, _) =>
+        {
+            var principal = this.FindControl<Border>("Cartao")!.Bounds.Size;
+            var segundo = this.FindControl<Border>("CartaoDoAuxiliar")!.Bounds.Size;
+            var (dele, total) = _vm.AuxiliarAoLado
+                ? (segundo.Width, principal.Width + segundo.Width)
+                : (segundo.Height, principal.Height + segundo.Height);
+            if (total > 0) _vm.ParteDoAuxiliar = dele / total;
+        };
+
         // a cor da aba, na paleta do GRepos: a mesma dos grupos
         var botaoDaCor = this.FindControl<Button>("CorDaAba")!;
         var paleta = new PaletaDeCores("A cor da aba deste projeto, que vale também no GTest quando é a tirada do nome.");
@@ -181,6 +208,42 @@ public partial class MainWindow : Window, IDialogService
             if (e.PropertyName == nameof(MainViewModel.AbaAtiva))
                 this.FindControl<StackPanel>("BotoesDaAba")!.Classes.Set("apertada", false);
         };
+    }
+
+    /// <summary>
+    /// O terminal e o segundo terminal, um em cima do outro ou lado a lado, com o divisor de 8 no vão
+    /// entre os cartões (nota do GNotas, 15/12/2026). A parte de cada um é em estrelas, para valer
+    /// também com a janela de outro tamanho, e nenhum fica menor que o mínimo: o principal tem os
+    /// botões da aba no cabeçalho. Sem o segundo, o principal fica com a área inteira.
+    /// </summary>
+    private void ArrumarTerminais()
+    {
+        var area = this.FindControl<Grid>("AreaDosTerminais")!;
+        var divisor = this.FindControl<GridSplitter>("DivisorDoAuxiliar")!;
+        var segundo = this.FindControl<Border>("CartaoDoAuxiliar")!;
+        var aoLado = _vm.AuxiliarAoLado;
+        var aberto = _vm.AuxiliarVisivel;
+        var parte = aberto ? _vm.ParteDoAuxiliar : 0;
+
+        area.RowDefinitions.Clear();
+        area.ColumnDefinitions.Clear();
+        var tamanhos = new[]
+        {
+            (new GridLength(1 - parte, GridUnitType.Star), Minimo: aoLado ? 360.0 : 160),
+            (new GridLength(aberto ? 8 : 0), Minimo: 0.0),
+            (new GridLength(parte, GridUnitType.Star), Minimo: aberto ? (aoLado ? 240.0 : 100) : 0),
+        };
+        foreach (var (tamanho, minimo) in tamanhos)
+        {
+            if (aoLado) area.ColumnDefinitions.Add(new ColumnDefinition(tamanho) { MinWidth = minimo });
+            else area.RowDefinitions.Add(new RowDefinition(tamanho) { MinHeight = minimo });
+        }
+
+        Grid.SetRow(divisor, aoLado ? 0 : 1);
+        Grid.SetColumn(divisor, aoLado ? 1 : 0);
+        Grid.SetRow(segundo, aoLado ? 0 : 2);
+        Grid.SetColumn(segundo, aoLado ? 2 : 0);
+        divisor.ResizeDirection = aoLado ? GridResizeDirection.Columns : GridResizeDirection.Rows;
     }
 
     private double _larguraComNomes;

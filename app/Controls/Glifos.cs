@@ -21,6 +21,10 @@ public static class Glifos
     public const string Painel = "";
     public const string Terminal = "";
 
+    // onde fica o segundo terminal (DockBottom e DockRight)
+    public const string Embaixo = "";
+    public const string AoLado = "";
+
     // o cartão do consumo do Claude, ao lado do terminal (AreaChart)
     public const string Consumo = "";
 

@@ -15,7 +15,8 @@ namespace GTerm.Services;
 /// <summary>Uma pasta de projeto dentro de uma das bases do cia.</summary>
 /// <param name="Base">A pasta de onde ele veio (D:\Projetos\DBISAM, D:\Projetos\Private...).</param>
 /// <param name="Tipo">delphi, csharp, go, node, python, pwsh ou pasta: decide o ícone.</param>
-public sealed record ProjetoDoCia(string Nome, string Pasta, string Base, string Tipo);
+/// <param name="Subpastas">Pasta sem tipo com subpastas: abre na árvore, como no Explorer.</param>
+public sealed record ProjetoDoCia(string Nome, string Pasta, string Base, string Tipo, bool Subpastas = false);
 
 /// <summary>Um projeto aberto pelo cia: entra na lista de recentes.</summary>
 /// <param name="Referencia">O caminho do projeto; no formato antigo do estado, só o nome.</param>
@@ -88,27 +89,62 @@ public static class Cia
     /// dashboard do cia. Pasta oculta (.git, .vs) não é projeto; base que não existe nesta
     /// máquina fica de fora.
     /// </summary>
-    public static IReadOnlyList<ProjetoDoCia> Projetos(IEnumerable<string> bases)
-    {
-        var lista = new List<ProjetoDoCia>();
-        foreach (var b in bases.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim().TrimEnd('\\', '/')))
-        {
-            List<DirectoryInfo> pastas;
-            try
-            {
-                pastas = new DirectoryInfo(b).GetDirectories()
-                    .Where(d => !d.Attributes.HasFlag(FileAttributes.Hidden))
-                    .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .ToList();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
+    public static IReadOnlyList<ProjetoDoCia> Projetos(IEnumerable<string> bases) =>
+        bases.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim().TrimEnd('\\', '/'))
+            .SelectMany(b => Dentro(b, b)).ToList();
 
-            lista.AddRange(pastas.Select(d => new ProjetoDoCia(d.Name, d.FullName, b, Tipo(d.FullName))));
+    /// <summary>
+    /// As subpastas à vista de <paramref name="pasta"/>, por nome, como projetos da base. O cia
+    /// lista só o primeiro nível; a seta de uma pasta sem tipo (Tools, Testes64) mostra o resto.
+    /// </summary>
+    public static IReadOnlyList<ProjetoDoCia> Dentro(string pasta, string @base)
+    {
+        try
+        {
+            return Visiveis(pasta).OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(d => Info(d.FullName, @base)).ToList();
         }
-        return lista;
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Array.Empty<ProjetoDoCia>();
+        }
+    }
+
+    /// <summary>
+    /// A pasta de dentro de uma base (dois níveis ou mais), lembrada como favorita, recente ou
+    /// num grupo; null fora das bases, no primeiro nível ou se ela não existe mais.
+    /// </summary>
+    public static ProjetoDoCia? PastaDeDentro(string pasta, IEnumerable<string> bases)
+    {
+        var limpa = pasta.Trim().TrimEnd('\\', '/');
+        var pai = Path.GetDirectoryName(limpa);
+        var dela = bases.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim().TrimEnd('\\', '/'))
+            .FirstOrDefault(b => limpa.StartsWith(b + '\\', StringComparison.OrdinalIgnoreCase));
+        if (dela is null || string.Equals(pai, dela, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(limpa))
+            return null;
+        return Info(limpa, dela);
+    }
+
+    private static ProjetoDoCia Info(string pasta, string @base)
+    {
+        var tipo = Tipo(pasta);
+        return new ProjetoDoCia(Path.GetFileName(pasta), pasta, @base, tipo, tipo == "pasta" && TemSubpastas(pasta));
+    }
+
+    // pasta oculta (.git, .vs) não é projeto
+    private static IEnumerable<DirectoryInfo> Visiveis(string pasta) =>
+        new DirectoryInfo(pasta).EnumerateDirectories().Where(d => !d.Attributes.HasFlag(FileAttributes.Hidden));
+
+    private static bool TemSubpastas(string pasta)
+    {
+        try
+        {
+            return Visiveis(pasta).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>O tipo do projeto pelos arquivos da raiz, nos mesmos critérios do cia.</summary>

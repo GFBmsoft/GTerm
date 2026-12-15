@@ -459,19 +459,19 @@ public sealed partial class MainViewModel
     private static string PastaPessoal => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// <summary>
-    /// O projeto da pasta. Fora das bases do cia (a pasta pessoal, um script solto) vira um
-    /// avulso: tem aba, mas não linha na árvore, e some na releitura das bases depois de
-    /// encerrado.
+    /// O projeto da pasta. A de dentro de uma base (Tools\FixRec) é projeto dela, com linha na
+    /// pasta de cima. Fora das bases do cia (a pasta pessoal, um script solto) vira um avulso:
+    /// tem aba, mas não linha na árvore, e some na releitura das bases depois de encerrado.
     /// </summary>
     private ProjetoViewModel ProjetoDaPasta(string pasta)
     {
         if (Projetos.FirstOrDefault(p => Mesma(p.Pasta, pasta)) is { } existente) return existente;
 
         var limpa = pasta.Trim().TrimEnd('\\', '/');
-        var info = new ProjetoDoCia(NomeDaPasta(limpa), limpa, Path.GetDirectoryName(limpa) ?? limpa, Cia.Tipo(limpa));
-        var avulso = new ProjetoViewModel(info, PreferenciasDe(info), daBmsoft: false, this);
-        Projetos.Add(avulso);
-        return avulso;
+        var p = Novo(Cia.PastaDeDentro(limpa, _workspace.Bases) ??
+                     new ProjetoDoCia(NomeDaPasta(limpa), limpa, Path.GetDirectoryName(limpa) ?? limpa, Cia.Tipo(limpa)));
+        Projetos.Add(p);
+        return p;
     }
 
     // a pasta pessoal é a do Claude sem projeto: a aba dela se chama Claude

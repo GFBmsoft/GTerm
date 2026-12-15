@@ -115,6 +115,12 @@ public sealed class Workspace
     /// <summary>Grupos da árvore recolhidos; null é o jeito do cia: Recentes e as bases fechados.</summary>
     public List<string>? Recolhidos { get; set; }
 
+    /// <summary>
+    /// Pastas sem tipo abertas na árvore, como no Explorer (nota do GNotas, 15/12/2026): o que
+    /// elas têm dentro aparece embaixo. O cia não sabe delas. Fechadas por padrão.
+    /// </summary>
+    public List<string> PastasAbertas { get; set; } = new();
+
     /// <summary>Fonte do terminal; vazia usa a lista padrão.</summary>
     public string Fonte { get; set; } = "";
     public double TamanhoDaFonte { get; set; } = TamanhoPadrao;
@@ -133,6 +139,15 @@ public sealed class Workspace
     /// estava aberto: volta aberto. É da janela, não de cada projeto.
     /// </summary>
     public bool Consumo { get; set; }
+
+    /// <summary>
+    /// O segundo terminal ao lado do principal; falso, embaixo dele (nota do GNotas, 15/12/2026).
+    /// É da janela, como o cartão do consumo.
+    /// </summary>
+    public bool AuxiliarAoLado { get; set; }
+
+    /// <summary>A parte da área dos terminais que fica com o segundo: o lugar do divisor entre os dois.</summary>
+    public double ParteDoAuxiliar { get; set; } = 0.3;
 
     /// <summary>
     /// Piscar na barra de tarefas e contar no título quando um projeto que não está à vista
