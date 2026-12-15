@@ -123,10 +123,11 @@ public sealed class Workspace
 
     /// <summary>Fonte do terminal; vazia usa a lista padrão.</summary>
     public string Fonte { get; set; } = "";
+    /// <summary>Em pontos, como no Windows Terminal: o 12 dele é o 12 daqui (16 px na tela).</summary>
     public double TamanhoDaFonte { get; set; } = TamanhoPadrao;
 
     /// <summary>O tamanho de quem nunca mudou, e o que o Ctrl+0 traz de volta.</summary>
-    public const double TamanhoPadrao = 13;
+    public const double TamanhoPadrao = 10;
 
     /// <summary>
     /// Script de PowerShell do painel lateral (ex.: o ctop de consumo do Claude). Roda na

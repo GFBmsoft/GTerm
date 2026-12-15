@@ -632,6 +632,9 @@ public sealed partial class MainViewModel : ObservableObject
     public string Fonte => _workspace.Fonte is { Length: > 0 } f ? f + "," + FontePadrao : FontePadrao;
     public double TamanhoDaFonte => _workspace.TamanhoDaFonte;
 
+    /// <summary>O tamanho, que é em pontos, no que o terminal desenha (1 pt = 4/3 px).</summary>
+    public double TamanhoEmPixels => _workspace.TamanhoDaFonte * 4 / 3;
+
     // Nerd Font na frente: os ícones do prompt (oh-my-posh, starship) e de TUIs vivem na
     // área privada do Unicode, que a Cascadia Mono pura não tem
     public const string FontePadrao = "CaskaydiaCove NFM,CaskaydiaMono Nerd Font,JetBrainsMono NFM,Cascadia Mono,Consolas";
@@ -1642,6 +1645,7 @@ public sealed partial class MainViewModel : ObservableObject
         Salvar();
         OnPropertyChanged(nameof(Fonte));
         OnPropertyChanged(nameof(TamanhoDaFonte));
+        OnPropertyChanged(nameof(TamanhoEmPixels));
         OnPropertyChanged(nameof(TemPainel));
     }
 
@@ -1658,6 +1662,7 @@ public sealed partial class MainViewModel : ObservableObject
         _workspace.TamanhoDaFonte = novo;
         Salvar();
         OnPropertyChanged(nameof(TamanhoDaFonte));
+        OnPropertyChanged(nameof(TamanhoEmPixels));
     }
 
     /// <summary>Abre ou fecha o painel lateral do projeto selecionado, e lembra a escolha.</summary>

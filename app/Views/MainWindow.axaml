@@ -810,7 +810,7 @@
                                     RightClickAction="CopyOrPaste" CaretStyle="Bar"
                                     DefaultBackground="{DynamicResource Bg}" CaretBrush="{DynamicResource Text}"
                                     FontFamily="{Binding $parent[ItemsControl].DataContext.Fonte}"
-                                    FontSize="{Binding $parent[ItemsControl].DataContext.TamanhoDaFonte}" />
+                                    FontSize="{Binding $parent[ItemsControl].DataContext.TamanhoEmPixels}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -1114,7 +1114,7 @@
                                       RightClickAction="CopyOrPaste" CaretStyle="Bar"
                                       DefaultBackground="{DynamicResource Bg}" CaretBrush="{DynamicResource Text}"
                                       FontFamily="{Binding $parent[ItemsControl].DataContext.Fonte}"
-                                      FontSize="{Binding $parent[ItemsControl].DataContext.TamanhoDaFonte}" />
+                                      FontSize="{Binding $parent[ItemsControl].DataContext.TamanhoEmPixels}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -1145,7 +1145,7 @@
                                       RightClickAction="CopyOrPaste" CaretStyle="Bar"
                                       DefaultBackground="{DynamicResource Bg}" CaretBrush="{DynamicResource Bg}"
                                       FontFamily="{Binding $parent[ItemsControl].DataContext.Fonte}"
-                                      FontSize="{Binding $parent[ItemsControl].DataContext.TamanhoDaFonte}" />
+                                      FontSize="{Binding $parent[ItemsControl].DataContext.TamanhoEmPixels}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

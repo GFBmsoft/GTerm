@@ -2368,12 +2368,13 @@ public class JanelaTests : IDisposable
         try
         {
             Assert.Equal(MainViewModel.FontePadrao, vm.Fonte);
-            Assert.Equal(13, vm.TamanhoDaFonte);
+            Assert.Equal(10, vm.TamanhoDaFonte);
 
             await vm.AbrirPreferenciasCommand.ExecuteAsync(null);
 
             Assert.StartsWith("JetBrainsMono NFM,", vm.Fonte);
             Assert.Equal(15, vm.TamanhoDaFonte);
+            Assert.Equal(20, vm.TamanhoEmPixels); // em pontos, como no Windows Terminal
             Assert.Equal("JetBrainsMono NFM", WorkspaceStore.Load().Fonte);
             Assert.Equal(15, WorkspaceStore.Load().TamanhoDaFonte);
         }
@@ -2404,16 +2405,16 @@ public class JanelaTests : IDisposable
             }
 
             Tecla(Key.OemPlus, PhysicalKey.Equal);
-            Assert.Equal(14, vm.TamanhoDaFonte);
+            Assert.Equal(11, vm.TamanhoDaFonte);
             Tecla(Key.Add, PhysicalKey.NumPadAdd);
-            Assert.Equal(15, vm.TamanhoDaFonte);
-            Assert.Equal(15, WorkspaceStore.Load().TamanhoDaFonte);
+            Assert.Equal(12, vm.TamanhoDaFonte);
+            Assert.Equal(12, WorkspaceStore.Load().TamanhoDaFonte);
             Tecla(Key.OemMinus, PhysicalKey.Minus);
-            Assert.Equal(14, vm.TamanhoDaFonte);
+            Assert.Equal(11, vm.TamanhoDaFonte);
             Tecla(Key.OemMinus, PhysicalKey.Minus, RawInputModifiers.Shift);
-            Assert.Equal(14, vm.TamanhoDaFonte);
+            Assert.Equal(11, vm.TamanhoDaFonte);
             Tecla(Key.D0, PhysicalKey.Digit0);
-            Assert.Equal(13, vm.TamanhoDaFonte);
+            Assert.Equal(10, vm.TamanhoDaFonte);
             for (var i = 0; i < 10; i++) Tecla(Key.Subtract, PhysicalKey.NumPadSubtract);
             Assert.Equal(8, vm.TamanhoDaFonte); // o mínimo das Preferências
 
@@ -2431,7 +2432,9 @@ public class JanelaTests : IDisposable
 
             Roda(1);
             Assert.Equal(9, vm.TamanhoDaFonte);
-            Assert.Equal(9, terminal.FontSize);
+            Assert.Equal(12, terminal.FontSize); // 9 pontos são 12 px
+            // texto em tons de cinza, como no Windows Terminal: o ClearType saía fino e com franjas
+            Assert.Equal(Avalonia.Media.TextRenderingMode.Antialias, Avalonia.Media.RenderOptions.GetTextRenderingMode(terminal.Children[0]));
             Roda(0.5);
             Assert.Equal(9, vm.TamanhoDaFonte);
             Roda(0.5);

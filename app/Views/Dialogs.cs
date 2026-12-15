@@ -433,7 +433,7 @@ public sealed class ConfiguracoesWindow : DialogWindow
             {
                 "Terminal" => Pagina("Terminal",
                     Campo("Fonte", _fonte, "Para os ícones do prompt aparecerem, escolha uma Nerd Font. Em branco, usa a padrão."),
-                    Campo("Tamanho", _tamanho, "Também muda com Ctrl+= e Ctrl+- (ou Ctrl+roda) em cima do terminal; Ctrl+0 volta ao padrão."),
+                    Campo("Tamanho", _tamanho, "Em pontos, como no Windows Terminal. Também muda com Ctrl+= e Ctrl+- (ou Ctrl+roda) em cima do terminal; Ctrl+0 volta ao padrão."),
                     Campo("Painel lateral", _painel, "Um script de PowerShell, que roda na pasta e na conta do projeto, sem carregar o perfil. " +
                                                      "Em branco, o botão do painel some.")),
                 "Avisos" => Pagina("Avisos",

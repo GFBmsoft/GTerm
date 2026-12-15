@@ -361,7 +361,12 @@ e por isso confirma antes.
   script) só aparece marcado no Explorer. O terminal entrega a linha pelo evento
   `LinkRequested` e o app decide. Ctrl+=, Ctrl+-, Ctrl+0 e Ctrl+roda em cima do terminal
   mudam a fonte (`MainViewModel.MudarFonte`): é o tamanho das Configurações, gravado, igual
-  em todos os terminais. Ctrl+Shift+- segue para o terminal (o Ctrl+_ do Claude).
+  em todos os terminais. Ctrl+Shift+- segue para o terminal (o Ctrl+_ do Claude). O tamanho é
+  em pontos, como no WT (o 12 de lá é o 12 daqui, 16 px: `TamanhoEmPixels`), e o texto sai em
+  tons de cinza, o padrão do WT (`TextRenderingMode.Antialias` na superfície do
+  `TerminalControl`): em pixels e com ClearType, o prompt do oh-my-posh ficava fino e com
+  franjas coloridas perto do WT (nota do GNotas, 15/12/2026). O WT ainda sai um pouco mais
+  escuro: o DirectWrite reforça o contraste, e o Avalonia não expõe isso.
 - **ViewModels** — CommunityToolkit.Mvvm. `MainViewModel` tem os projetos, a árvore, a
   seleção e as sessões abertas; `TerminalSessao` é o shell de um projeto, criado quando o
   usuário manda abrir (o ▶ da linha, Enter ou duplo clique na árvore, o botão do projeto
