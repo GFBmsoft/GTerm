@@ -468,18 +468,28 @@ public class SaidaDoTerminalTests
         modelo.Feed("\x1b[38;2;255;233;170;49m\x1b[7m" + new string('█', 10) + "\x1b[0m\x1b[7m" + new string(' ', 30) + "\x1b[0m");
         Dispatcher.UIThread.RunJobs();
 
-        using var quadro = janela.CaptureRenderedFrame()!;
-        using var pixels = quadro.Lock();
-        Avalonia.Media.Color Pixel(int x, int y)
+        // na suíte inteira o quadro às vezes ainda é o de antes do texto (só o fundo): captura
+        // de novo até alguma das duas metades sair do fundo, certa ou errada
+        Avalonia.Media.Imaging.WriteableBitmap? quadro = null;
+        for (var i = 0; i < 50 && (quadro is null || (Pixel(quadro, 20, 3) == fundo && Pixel(quadro, 150, 3) == fundo)); i++)
         {
+            quadro?.Dispose();
+            Dispatcher.UIThread.RunJobs();
+            quadro = janela.CaptureRenderedFrame()!;
+        }
+
+        Assert.Equal(fundo, Pixel(quadro!, 20, 3)); // o texto inverso fica na cor do fundo
+        Assert.Equal(Avalonia.Media.Colors.White, Pixel(quadro!, 150, 3)); // e o fundo inverso, na do texto
+        quadro!.Dispose();
+        janela.Close();
+
+        static Avalonia.Media.Color Pixel(Avalonia.Media.Imaging.WriteableBitmap quadro, int x, int y)
+        {
+            using var pixels = quadro.Lock();
             var c = (uint)System.Runtime.InteropServices.Marshal.ReadInt32(pixels.Address, (y * pixels.RowBytes) + (x * 4));
             var cor = Avalonia.Media.Color.FromUInt32(c);
             return pixels.Format == Avalonia.Platform.PixelFormats.Rgba8888 ? Avalonia.Media.Color.FromArgb(cor.A, cor.B, cor.G, cor.R) : cor;
         }
-
-        Assert.Equal(fundo, Pixel(20, 3)); // o texto inverso fica na cor do fundo
-        Assert.Equal(Avalonia.Media.Colors.White, Pixel(150, 3)); // e o fundo inverso, na do texto
-        janela.Close();
     }
 
     /// <summary>
