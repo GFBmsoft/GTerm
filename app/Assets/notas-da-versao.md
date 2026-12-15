@@ -1,3 +1,8 @@
+## 1.0.0.42 — 15/12/2026
+- **Pastas com projetos dentro abrem na árvore**: uma pasta sem tipo que tem outras pastas dentro (Tools, Testes64) ganha uma seta à esquerda do ícone e abre no lugar, como no Explorer. Clique na seta, ou use → para abrir e ← para fechar. O que está dentro é projeto como os outros: favorita, entra em grupo e abre o Claude. As pastas abertas continuam abertas ao reabrir o GTerm. O favorito de dentro de uma pasta só aparece no GTerm, não no cia do terminal.
+- **Segundo terminal ao lado ou embaixo**: a bolinha no cabeçalho do segundo terminal troca o lado em que ele fica, e o vão entre ele e o terminal do projeto arrasta para mudar o tamanho de cada um. O lado e o tamanho valem para todos os projetos e ficam guardados.
+- O Claude não espera mais o GTerm a cada ferramenta que usa: o aviso de que ele está trabalhando vai sem segurar o Claude. Ao abrir esta versão, os hooks do Claude Code são atualizados sozinhos.
+
 ## 1.0.0.41 — 14/12/2026
 - O ícone do tipo também aparece na pasta de projeto que ganha o projeto com o Claude aberto nela (o Claude cria o .sln ou o .dproj na pasta vazia). Na 1.0.0.40 isso só valia com o projeto parado: com o Claude aberto, a pasta ficava com o ícone de pasta. Agora o tipo é conferido de novo sempre que você escolhe o projeto, aberto ou não.
 
