@@ -1,3 +1,6 @@
+## 1.0.0.44 — 15/12/2026
+- O terminal mostra certas as cores RGB com pouco vermelho e verde: o azul puro saía cinza, alguns azuis escuros saíam como outra cor da paleta, e um tom quase preto virava a cor padrão do texto. Vale para o texto e para o fundo, no prompt e nos programas que pintam com cores RGB.
+
 ## 1.0.0.43 — 15/12/2026
 - O prompt do oh-my-posh sai como no Windows Terminal: o começo dele, que no tema paradox é um recorte escuro na faixa amarela, aparecia como um triângulo branco. O texto em vídeo inverso sem cor (a seleção do PowerShell, a barra do `less` e do `nano`) também passa a sair invertido, com o fundo na cor do texto.
 
