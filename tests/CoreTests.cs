@@ -450,6 +450,39 @@ public class ConPtyTests
 public class SaidaDoTerminalTests
 {
     /// <summary>
+    /// Vídeo inverso (SGR 7) com a cor padrão troca o texto e o fundo do terminal, como no Windows
+    /// Terminal. O oh-my-posh (tema paradox) abre o prompt com um triângulo (U+E0B0) amarelo de
+    /// fundo padrão, inverso: ele saía branco, e o inverso sem cor nenhuma não invertia.
+    /// </summary>
+    [AvaloniaFact]
+    public void InversoComACorPadraoTrocaTextoEFundo()
+    {
+        var fundo = Avalonia.Media.Color.FromRgb(0x14, 0x15, 0x1B);
+        var modelo = new TerminalControlModel(new TerminalOptions { Cols = 40, Rows = 3 });
+        var terminal = new TerminalControl { Model = modelo, DefaultBackground = new Avalonia.Media.SolidColorBrush(fundo) };
+        var janela = new Window { Width = 300, Height = 100, Content = terminal };
+        janela.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        // dez blocos como o começo do prompt, e o resto da linha em espaços inversos sem cor
+        modelo.Feed("\x1b[38;2;255;233;170;49m\x1b[7m" + new string('█', 10) + "\x1b[0m\x1b[7m" + new string(' ', 30) + "\x1b[0m");
+        Dispatcher.UIThread.RunJobs();
+
+        using var quadro = janela.CaptureRenderedFrame()!;
+        using var pixels = quadro.Lock();
+        Avalonia.Media.Color Pixel(int x, int y)
+        {
+            var c = (uint)System.Runtime.InteropServices.Marshal.ReadInt32(pixels.Address, (y * pixels.RowBytes) + (x * 4));
+            var cor = Avalonia.Media.Color.FromUInt32(c);
+            return pixels.Format == Avalonia.Platform.PixelFormats.Rgba8888 ? Avalonia.Media.Color.FromArgb(cor.A, cor.B, cor.G, cor.R) : cor;
+        }
+
+        Assert.Equal(fundo, Pixel(20, 3)); // o texto inverso fica na cor do fundo
+        Assert.Equal(Avalonia.Media.Colors.White, Pixel(150, 3)); // e o fundo inverso, na do texto
+        janela.Close();
+    }
+
+    /// <summary>
     /// A leitura para onde o pipe quiser, e a tela tira um tanto por vez: em qualquer corte,
     /// o caractere pela metade espera o resto, e nada vira "�".
     /// </summary>

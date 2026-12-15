@@ -1,3 +1,6 @@
+## 1.0.0.43 — 15/12/2026
+- O prompt do oh-my-posh sai como no Windows Terminal: o começo dele, que no tema paradox é um recorte escuro na faixa amarela, aparecia como um triângulo branco. O texto em vídeo inverso sem cor (a seleção do PowerShell, a barra do `less` e do `nano`) também passa a sair invertido, com o fundo na cor do texto.
+
 ## 1.0.0.42 — 15/12/2026
 - **Pastas com projetos dentro abrem na árvore**: uma pasta sem tipo que tem outras pastas dentro (Tools, Testes64) ganha uma seta à esquerda do ícone e abre no lugar, como no Explorer. Clique na seta, ou use → para abrir e ← para fechar. O que está dentro é projeto como os outros: favorita, entra em grupo e abre o Claude. As pastas abertas continuam abertas ao reabrir o GTerm. O favorito de dentro de uma pasta só aparece no GTerm, não no cia do terminal.
 - **Segundo terminal ao lado ou embaixo**: a bolinha no cabeçalho do segundo terminal troca o lado em que ele fica, e o vão entre ele e o terminal do projeto arrasta para mudar o tamanho de cada um. O lado e o tamanho valem para todos os projetos e ficam guardados.
