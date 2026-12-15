@@ -369,6 +369,13 @@ e por isso confirma antes.
   `explorer.exe app\bin\Debug\net8.0\GTerm.exe`.
 - `Program.Main` trata `--estado` antes de tocar no Avalonia: é chamado a cada evento do
   Claude e precisa sair em ~100 ms. Nada de inicialização antes desse `if`.
+- Os dois "rodando" (UserPromptSubmit e PostToolUse) são instalados com `"async": true`:
+  o Claude esperava cada PostToolUse, ~270 ms medidos nas sessões, quase tudo o shell que
+  ele abre (o exe sozinho leva ~100 ms). Um assíncrono atrasado pode chegar depois do aviso
+  seguinte; por isso o `Avisar` carimba com a hora em que o processo começou e não cobre
+  um aviso que começou depois (`PodeGravar`; carimbo do futuro, de relógio que voltou, não
+  segura). O `Desatualizado` compara evento, comando e async: instalação sem o async é
+  refeita ao abrir a versão publicada.
 - Os hooks apontam para o caminho do executável que os instalou. Uma versão publicada
   corrige isso sozinha ao abrir (`MainViewModel.CorrigirHooks`); build local não, para não
   tomar os hooks do GTerm instalado, e mostra "Corrigir" em Configurações → Claude Code.
