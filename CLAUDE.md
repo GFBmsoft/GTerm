@@ -452,6 +452,9 @@ e por isso confirma antes.
   `TopEdgeAlignedLeft`, `VerticalOffset` -6, como a engrenagem e o convite do rodapé): a padrão
   do Avalonia abre no ponteiro, 20 px abaixo, e no pé da tela vira para cima sem desfazer os 20,
   por cima do ponteiro. O clique ia para a dica, e a engrenagem "às vezes" não abria (03/12/2026).
+- Teste que confere pixel do `CaptureRenderedFrame` captura de novo até o quadro mostrar o que
+  foi feito: na suíte inteira ele às vezes devolve o quadro de antes (tirou a 1.0.0.43 da
+  esteira na primeira tag; `InversoComACorPadraoTrocaTextoEFundo`).
 - Teste que grava o workspace fica na classe `JanelaTests`: o xunit roda classes em
   paralelo e todas dividem a mesma pasta temporária.
 - Textos de interface em pt-br com acentuação correta.
