@@ -14,8 +14,9 @@ namespace GTerm.ViewModels;
 /// <summary>O que é preciso para subir um shell (ou o Claude direto).</summary>
 /// <param name="Comando">Digitado assim que o shell mostra o primeiro prompt; vazio, nada.</param>
 /// <param name="AoSair">O aviso quando o processo termina; null é o de shell.</param>
+/// <param name="Claude">O processo é o próprio Claude, sem shell: o fim da sessão dele é o fim do processo.</param>
 public sealed record Arranque(string Linha, string Pasta, Dictionary<string, string?>? Ambiente, string? Comando,
-    string? AoSair = null)
+    string? AoSair = null, bool Claude = false)
 {
     /// <summary>
     /// O terminal do projeto: o Claude Code direto no pseudoconsole, sem shell no meio, na
@@ -29,7 +30,7 @@ public sealed record Arranque(string Linha, string Pasta, Dictionary<string, str
         var ambiente = ComConta(null, projeto) ?? new Dictionary<string, string?>();
         ambiente["CLAUDE_CODE_NATIVE_CURSOR"] = "1";
         return new((claude + " " + argumentos).Trim(), projeto.Pasta, ambiente, null,
-            "Claude encerrado — Enter retoma a sessão");
+            "Claude encerrado — Enter retoma a sessão", Claude: true);
     }
 
     /// <summary>O terminal do projeto: o shell dele, na pasta e na conta do Claude dele.</summary>
@@ -85,6 +86,18 @@ public sealed partial class TerminalSessao : ObservableObject, IDisposable
     private readonly string _arquivoDeEstado =
         Path.Combine(Path.GetTempPath(), "gterm", Guid.NewGuid().ToString("n") + ".estado");
     private string _ultimoAviso = "";
+
+    // o processo é o Claude (Arranque.Claude), e quando chegou o aviso de que ele está saindo
+    private bool _processoEhOClaude;
+    private DateTime? _fimDaSessao;
+
+    /// <summary>
+    /// Quanto o Claude tem para sair depois do hook SessionEnd (o aviso "fim"). Há sessões em que
+    /// ele imprime o "Resume this session with" e o processo não termina: o terminal ficava parado
+    /// nisso, sem o aviso de encerrado e sem o Enter para retomar. Passado o prazo, é encerrado à
+    /// força, como o /exit do Encerrar no fim do dele; a conversa já foi gravada.
+    /// </summary>
+    internal TimeSpan PrazoDepoisDoFim { get; set; } = TimeSpan.FromSeconds(5);
 
     public TerminalControlModel Modelo { get; }
 
@@ -177,6 +190,7 @@ public sealed partial class TerminalSessao : ObservableObject, IDisposable
         _relogio.Tick += (_, _) =>
         {
             LerAvisoDoClaude();
+            EncerrarQuemNaoSaiu();
             _atividade.Tique(DateTime.UtcNow);
             Estado = _atividade.Estado;
             EsperaComando = _atividade.EsperaComando;
@@ -217,6 +231,8 @@ public sealed partial class TerminalSessao : ObservableObject, IDisposable
         _pty = pty;
         Pasta = arranque.Pasta;
         _comando = string.IsNullOrWhiteSpace(arranque.Comando) ? null : arranque.Comando.Trim();
+        _processoEhOClaude = arranque.Claude;
+        _fimDaSessao = null;
         Encerrada = false;
         _atividade.Reiniciar();
         Estado = _atividade.Estado;
@@ -408,12 +424,24 @@ public sealed partial class TerminalSessao : ObservableObject, IDisposable
             if (aviso.Length == 0) return; // pego entre o hook esvaziar o arquivo e gravar
             if (aviso == _ultimoAviso) return;
             _ultimoAviso = aviso;
-            _atividade.Claude(ClaudeHooks.Evento(aviso));
+            var evento = ClaudeHooks.Evento(aviso);
+            _fimDaSessao = evento == "fim" ? DateTime.UtcNow : null;
+            _atividade.Claude(evento);
         }
         catch (IOException)
         {
             // o hook está gravando neste instante: o próximo tique lê
         }
+    }
+
+    // atalho: um claude rodado de dentro deste (um claude -p pelo Bash) herda o arquivo de estado,
+    // e o fim dele, sem outro aviso no prazo, encerra este; evoluir quando isso acontecer, gravando
+    // no aviso o pid do Claude que saiu
+    private void EncerrarQuemNaoSaiu()
+    {
+        if (!_processoEhOClaude || _fimDaSessao is not { } fim || DateTime.UtcNow - fim < PrazoDepoisDoFim) return;
+        _fimDaSessao = null;
+        _pty?.Encerrar(); // o Encerrou põe o aviso, como numa saída normal
     }
 
     public void Dispose()

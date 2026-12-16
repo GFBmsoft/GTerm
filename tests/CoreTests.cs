@@ -2201,6 +2201,67 @@ public class JanelaTests : IDisposable
     }
 
     /// <summary>
+    /// O Claude que imprime o "Resume this session with" e não sai: passado o prazo depois do aviso
+    /// de fim (o hook SessionEnd), o processo é encerrado, e o terminal fica com o aviso e o Enter.
+    /// Um aviso mais novo dentro do prazo segura, e o processo que não é o Claude (um shell) fica.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ClaudeQueNaoSaiDepoisDoFimDaSessaoEEncerrado()
+    {
+        // o cmd no lugar do Claude: continua aberto depois do aviso de fim, como o Claude preso
+        using var claude = new TerminalSessao(() => Arranque.DoClaude(new Projeto { Pasta = _raiz }, "cmd.exe", "/k"))
+            { PrazoDepoisDoFim = TimeSpan.FromSeconds(2) };
+        using var shell = new TerminalSessao(() => new Arranque("cmd.exe /k", _raiz, null, null))
+            { PrazoDepoisDoFim = TimeSpan.FromMilliseconds(200) };
+        claude.Iniciar();
+        shell.Iniciar();
+
+        async Task Avisar(TerminalSessao s, string aviso, bool esperaComando)
+        {
+            s.Modelo.Send($"echo {aviso}> \"%GTERM_ESTADO%\"\r");
+            Assert.True(await Esperar(() => s.EsperaComando == esperaComando), aviso + " não chegou: " + Tela(s));
+        }
+
+        // segue vivo por todo o tempo, e não só no fim dele
+        async Task<bool> Vivo(TerminalSessao s, TimeSpan tempo)
+        {
+            var relogio = Stopwatch.StartNew();
+            while (relogio.Elapsed < tempo && !s.Encerrada)
+            {
+                await Task.Delay(100);
+                Dispatcher.UIThread.RunJobs();
+            }
+            return !s.Encerrada;
+        }
+
+        foreach (var s in new[] { claude, shell })
+        {
+            Assert.True(await Esperar(() => Tela(s).Contains('>')), "sem prompt: " + Tela(s));
+            await Avisar(s, "pronto a", true);
+        }
+
+        // o fim e outro aviso logo depois: a sessão continuou, e o processo fica
+        await Avisar(claude, "fim b", false);
+        await Avisar(claude, "pronto c", true);
+        Assert.True(await Vivo(claude, TimeSpan.FromSeconds(3)), Tela(claude));
+
+        // o shell não é o Claude: o fim de um claude aberto nele não encerra nada
+        await Avisar(shell, "fim d", false);
+        Assert.True(await Vivo(shell, TimeSpan.FromSeconds(1)), Tela(shell));
+
+        // só o fim: o processo é encerrado, e o terminal fica como numa saída normal
+        claude.PrazoDepoisDoFim = TimeSpan.FromMilliseconds(200);
+        await Avisar(claude, "fim e", false);
+        Assert.True(await Esperar(() => claude.Encerrada), "o processo não foi encerrado: " + Tela(claude));
+        Assert.Contains("Claude encerrado — Enter retoma a sessão", Tela(claude));
+
+        // o Enter sobe outro, e o fim que ficou no arquivo não o encerra
+        claude.Modelo.Send("\r");
+        Assert.True(await Esperar(() => !claude.Encerrada), Tela(claude));
+        Assert.True(await Vivo(claude, TimeSpan.FromSeconds(1)), Tela(claude));
+    }
+
+    /// <summary>
     /// Os outros jeitos de abrir o Claude: com um já aberto, só depois de confirmar, e num
     /// processo novo. Ao sair do Claude, o Enter retoma a sessão em vez de repetir o modo.
     /// </summary>

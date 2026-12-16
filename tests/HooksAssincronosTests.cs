@@ -52,6 +52,39 @@ public class HooksAssincronosTests
         }
     }
 
+    /// <summary>
+    /// O fim só vem quando o Claude sai: o /clear e o /resume também encerram a sessão, e o
+    /// processo continua. Instalação de antes, sem o filtro, é refeita.
+    /// </summary>
+    [Fact]
+    public void FimSoQuandoOClaudeSai()
+    {
+        var conta = Directory.CreateTempSubdirectory("gterm-conta-").FullName;
+        try
+        {
+            var arquivo = Path.Combine(conta, "settings.json");
+            const string exe = @"D:\Apps\GTerm\GTerm.exe";
+            ClaudeHooks.Instalar(conta, exe);
+
+            var json = JsonNode.Parse(File.ReadAllText(arquivo))!;
+            var grupo = json["hooks"]!["SessionEnd"]![0]!.AsObject();
+            var filtro = new System.Text.RegularExpressions.Regex(grupo["matcher"]!.GetValue<string>());
+            foreach (var motivo in new[] { "logout", "prompt_input_exit", "other" }) Assert.Matches(filtro, motivo);
+            foreach (var motivo in new[] { "clear", "resume" }) Assert.DoesNotMatch(filtro, motivo);
+            Assert.False(ClaudeHooks.Desatualizado(conta, exe));
+
+            grupo.Remove("matcher");
+            File.WriteAllText(arquivo, json.ToJsonString());
+            Assert.True(ClaudeHooks.Desatualizado(conta, exe));
+            Assert.Equal(new[] { conta }, ClaudeHooks.Corrigir(new[] { conta }, exe));
+            Assert.NotNull(JsonNode.Parse(File.ReadAllText(arquivo))!["hooks"]!["SessionEnd"]![0]!["matcher"]);
+        }
+        finally
+        {
+            Directory.Delete(conta, true);
+        }
+    }
+
     [Theory]
     [InlineData("rodando 100", 200, 1000, true)]     // o do arquivo começou antes
     [InlineData("rodando 200", 200, 1000, true)]     // o mesmo instante

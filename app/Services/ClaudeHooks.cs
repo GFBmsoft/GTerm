@@ -34,6 +34,9 @@ public static class ClaudeHooks
     // Os "rodando" são assíncronos: o PostToolUse roda a cada ferramenta e o Claude
     // esperava cada um (~270 ms, quase tudo o shell que ele abre para o hook). Por isso um
     // deles pode terminar depois do aviso seguinte, e o Avisar não deixa cobrir um mais novo.
+    // O fim é só o do processo: o /clear e o /resume também encerram a sessão (clear,
+    // resume), mas o Claude continua aberto, e o fim é o que faz a sessão encerrar o
+    // processo que não sai sozinho (TerminalSessao.PrazoDepoisDoFim).
     private static readonly (string Evento, string? Filtro, string Estado, bool Assincrono)[] Ganchos =
     {
         ("SessionStart", null, "pronto", false),
@@ -42,7 +45,7 @@ public static class ClaudeHooks
         ("PreToolUse", "AskUserQuestion|ExitPlanMode", "aguardando", false),
         ("Notification", "permission_prompt|elicitation_dialog", "aguardando", false),
         ("Stop", null, "concluido", false),
-        ("SessionEnd", null, "fim", false),
+        ("SessionEnd", "logout|prompt_input_exit|other", "fim", false),
     };
 
     private static readonly JsonSerializerOptions Opcoes = new()
@@ -304,23 +307,27 @@ public static class ClaudeHooks
         {
             if (Ler(pastaDaConta)["hooks"] is not JsonObject hooks) return false;
 
-            // por evento: o mesmo comando vale para dois eventos, e o assíncrono conta
+            // por evento: o mesmo comando vale para dois eventos, e o filtro e o assíncrono contam
             var instaladas = hooks
                 .SelectMany(par => (par.Value as JsonArray ?? new JsonArray())
                     .Where(Nosso)
-                    .SelectMany(grupo => grupo!["hooks"]!.AsArray())
-                    .Select(c => par.Key + " " + (c?["command"]?.GetValue<string>() ?? "") +
-                                 (c?["async"] is JsonValue v && v.TryGetValue<bool>(out var a) && a ? " async" : "")))
+                    .SelectMany(grupo => grupo!["hooks"]!.AsArray()
+                        .Select(c => Chave(par.Key, grupo["matcher"]?.GetValue<string>(),
+                            c?["command"]?.GetValue<string>() ?? "",
+                            c?["async"] is JsonValue v && v.TryGetValue<bool>(out var a) && a))))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             return instaladas.Count > 0 &&
-                   !instaladas.SetEquals(Ganchos.Select(g => g.Evento + " " + Comando(exe, g.Estado) + (g.Assincrono ? " async" : "")));
+                   !instaladas.SetEquals(Ganchos.Select(g => Chave(g.Evento, g.Filtro, Comando(exe, g.Estado), g.Assincrono)));
         }
         catch (Exception)
         {
             return false; // settings.json ilegível: não é caso de regravar por cima
         }
     }
+
+    private static string Chave(string evento, string? filtro, string comando, bool assincrono) =>
+        $"{evento} [{filtro}] {comando}{(assincrono ? " async" : "")}";
 
     /// <summary>
     /// Reinstala os hooks das contas onde eles apontam para outro executável. Só mexe onde

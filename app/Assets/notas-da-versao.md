@@ -1,3 +1,6 @@
+## 1.0.0.46 — 16/12/2026
+- O terminal não fica mais parado no "Resume this session with" ao sair do Claude: em algumas sessões o Claude mostrava essa mensagem e não fechava, e o terminal ficava sem o aviso de encerrado e sem o Enter para retomar. Agora, se ele não fechar em 5 segundos depois de encerrar a sessão, o GTerm o encerra, e o terminal fica como numa saída normal: a conversa está gravada e o Enter a retoma. O `/clear` e o `/resume`, que trocam de sessão com o Claude aberto, não contam. Ao abrir esta versão, os hooks do Claude Code são atualizados sozinhos.
+
 ## 1.0.0.45 — 15/12/2026
 - **A fonte do terminal como no Windows Terminal**: o tamanho passa a ser em pontos, como lá, e o 12 daqui fica igual ao 12 do Windows Terminal. Antes ele saía bem menor, e o prompt do oh-my-posh parecia sem negrito. O texto também passa a ser desenhado em tons de cinza, como no Windows Terminal, sem as franjas coloridas do ClearType. Como o número agora é em pontos, a fonte de quem já tinha um tamanho gravado fica maior: ajuste em Configurações → Terminal ou com Ctrl+- em cima do terminal (Ctrl+0 volta ao padrão, do tamanho de antes).
 

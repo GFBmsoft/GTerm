@@ -124,6 +124,15 @@ public sealed class ConPty : IDisposable
         }
     }
 
+    /// <summary>
+    /// Encerra o processo à força, sem fechar o pseudoconsole: o que ele escreveu continua na
+    /// tela, e o <see cref="Encerrou"/> dispara como numa saída normal.
+    /// </summary>
+    public void Encerrar()
+    {
+        if (_processo != IntPtr.Zero && !_encerrado) TerminateProcess(_processo, 1);
+    }
+
     public void Redimensionar(int colunas, int linhas)
     {
         if (_hpc != IntPtr.Zero && colunas > 0 && linhas > 0)

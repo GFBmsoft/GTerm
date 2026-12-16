@@ -273,7 +273,13 @@ e por isso confirma antes.
   de fechar o terminal (`TerminalSessao.SairAsync`: Ctrl+C para largar o que estiver
   digitado ou rodando, o comando, e o Enter depois de uma pausa). Não saindo em
   `MainViewModel.PrazoDaSaida`, o processo é encerrado à força. Fechar a janela não passa
-  por isso: mata direto.
+  por isso: mata direto. Há sessões em que o Claude imprime o "Resume this session with" e o
+  processo não termina (nota do GNotas, 16/12/2026; a causa, dentro dele, não foi achada): o
+  terminal ficava parado nisso, sem o aviso nem o Enter. Por isso o hook SessionEnd só avisa o
+  `fim` na saída (filtro `logout|prompt_input_exit|other`; o `/clear` e o `/resume` também
+  encerram a sessão, com o Claude vivo), e o terminal do Claude que segue vivo 5 s depois dele,
+  sem aviso mais novo, é encerrado à força (`TerminalSessao.PrazoDepoisDoFim`). Um `claude -p`
+  rodado de dentro dele herda o arquivo de estado, e o fim dele contaria como o deste.
 - **Configurações** — a engrenagem do pé da árvore abre a `ConfiguracoesWindow` (`Dialogs.cs`),
   no padrão das do GNotas (a EV05 dele): as seções numa lista à esquerda (Terminal, Avisos,
   Claude Code, GNotas, Sobre) e a escolhida num cartão. O Salvar continua: os campos são
