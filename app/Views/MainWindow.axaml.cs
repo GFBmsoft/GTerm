@@ -249,8 +249,8 @@ public partial class MainWindow : Window, IDialogService
     private double _larguraComNomes;
 
     /// <summary>
-    /// Com os nomes, os botões do cabeçalho do terminal pedem uns 850 px; a janela estreita ou o
-    /// cartão do consumo aberto deixam menos. Sem lugar, ficam só com o ícone ("apertada"), em vez
+    /// Com os nomes, os botões do cabeçalho do terminal pedem uns 850 px; a janela estreita ou os
+    /// cartões ao lado (consumo, agentes) abertos deixam menos. Sem lugar, ficam só com o ícone ("apertada"), em vez
     /// de sumir pela direita. A largura com os nomes é a da última vez em que eles estavam à vista:
     /// medida sempre, a faixa ficaria trocando de um jeito para o outro a cada passada.
     /// </summary>

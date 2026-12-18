@@ -312,6 +312,74 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- o cartão dos agentes: o Claude da conversa no topo, com o brilho laranja por trás pulsando
+         enquanto ele trabalha, e um cartãozinho por agente, ligados por um fio. Enquanto o agente
+         roda, o fio fica tracejado e anda do Claude para ele, e o contorno dele acende -->
+    <Style Selector="Border.noDoClaude">
+      <Setter Property="Background" Value="{DynamicResource BgRaised}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="10,7,10,7" />
+    </Style>
+    <Style Selector="Border.noDoClaude.trabalhando">
+      <Setter Property="BorderBrush" Value="{DynamicResource Orange}" />
+    </Style>
+    <Style Selector="TextBlock.claude">
+      <Setter Property="Foreground" Value="{DynamicResource Orange}" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="None" />
+    </Style>
+    <Style Selector="Border.brilho">
+      <Setter Property="Background" Value="{DynamicResource BgRaised}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="BoxShadow" Value="0 0 16 1 #A0F0883E" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.brilho.trabalhando">
+      <Style.Animations>
+        <Animation Duration="0:0:1.4" IterationCount="INFINITE" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.2" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Border.agente">
+      <Setter Property="Background" Value="{DynamicResource BgRaised}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSoft}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,7,10,8" />
+    </Style>
+    <Style Selector="Border.agente.rodando">
+      <Setter Property="BorderBrush" Value="{DynamicResource Yellow}" />
+    </Style>
+    <Style Selector="Line.fio">
+      <Setter Property="Stroke" Value="{DynamicResource Border}" />
+      <Setter Property="StrokeThickness" Value="2" />
+    </Style>
+    <!-- o tracejado em múltiplos da espessura: uma volta são os 4 do traço e do vão, sem emenda -->
+    <Style Selector="Line.fio.rodando">
+      <Setter Property="Stroke" Value="{DynamicResource Yellow}" />
+      <Setter Property="StrokeDashArray" Value="2,2" />
+      <Style.Animations>
+        <Animation Duration="0:0:0.6" IterationCount="INFINITE">
+          <KeyFrame Cue="0%">
+            <Setter Property="StrokeDashOffset" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="StrokeDashOffset" Value="-4" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+
     <!-- Projetos e Sessões são uma escolha, como as abas: a escolhida é a pílula colorida
          inteira; a outra fica com o ícone na cor e o nome apagado, e acende com o mouse em
          cima. O glifo vem por último para ficar na cor também com o mouse em cima -->
@@ -613,7 +681,7 @@
          abas de sobra: a rolagem delas não tem fundo, para o vazio depois da última também valer -->
     <Grid Grid.Row="0" Grid.Column="1" x:Name="FaixaDasAbas" Classes="faixaDasAbas"
           Classes.naBarra="{Binding $parent[Window].IsExtendedIntoWindowDecorations}"
-          ColumnDefinitions="*,36,Auto,Auto,Auto" MinHeight="24">
+          ColumnDefinitions="*,36,Auto,Auto,Auto,Auto" MinHeight="24">
       <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                     Background="{x:Null}">
         <ItemsControl x:Name="Abas" ItemsSource="{Binding Abertos}">
@@ -648,7 +716,7 @@
         </ItemsControl>
       </ScrollViewer>
       <!-- os botões do canto: pílula cinza, acesa (destacado) enquanto o que ela abre está aberto.
-           O consumo é da janela: ligado, o cartão acompanha o projeto que estiver à vista -->
+           O consumo e os agentes são da janela: ligados, o cartão acompanha o projeto que estiver à vista -->
       <Button Grid.Column="2" x:Name="BotaoDoConsumo" Classes="pilula cinza" Classes.destacado="{Binding ConsumoLigado}"
               Margin="6,0,0,0" Command="{Binding AlternarConsumoCommand}"
               ToolTip.Tip="Abre ou fecha o cartão do consumo do Claude, ao lado do terminal: o contexto e os tokens da sessão, os limites do plano e o consumo do projeto por dia">
@@ -657,7 +725,15 @@
           <TextBlock Text="Consumo" />
         </StackPanel>
       </Button>
-      <Button Grid.Column="3" Classes="pilula cinza" Classes.destacado="{Binding PainelVisivel}" Margin="6,0,0,0"
+      <Button Grid.Column="3" x:Name="BotaoDosAgentes" Classes="pilula cinza" Classes.destacado="{Binding AgentesLigado}"
+              Margin="6,0,0,0" Command="{Binding AlternarAgentesCommand}"
+              ToolTip.Tip="Abre ou fecha o cartão dos agentes, ao lado do terminal: cada agente e subagente que o Claude da conversa chamou, na ordem em que começaram, com o tipo, o estado e a última ferramenta que usaram">
+        <StackPanel Classes="comIcone">
+          <TextBlock Classes="glifo" Text="{x:Static c:Glifos.Agentes}" />
+          <TextBlock Text="Agentes" />
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="4" Classes="pilula cinza" Classes.destacado="{Binding PainelVisivel}" Margin="6,0,0,0"
               Command="{Binding AlternarPainelCommand}" IsVisible="{Binding TemPainel}"
               ToolTip.Tip="Abre ou fecha o painel lateral deste projeto">
         <StackPanel Classes="comIcone">
@@ -665,7 +741,7 @@
           <TextBlock Text="Painel" />
         </StackPanel>
       </Button>
-      <Button Grid.Column="4" Classes="pilula cinza" Classes.destacado="{Binding AuxiliarVisivel}" Margin="6,0,0,0"
+      <Button Grid.Column="5" Classes="pilula cinza" Classes.destacado="{Binding AuxiliarVisivel}" Margin="6,0,0,0"
               Command="{Binding AlternarAuxiliarCommand}" IsVisible="{Binding PodeAuxiliar}"
               ToolTip.Tip="Abre ou fecha um segundo terminal na pasta do projeto, para rodar comandos sem interromper o Claude">
         <StackPanel Classes="comIcone">
@@ -676,8 +752,8 @@
     </Grid>
 
     <!-- os cartões: o do terminal, e, quando abertos, o do segundo terminal embaixo ou ao lado dele e
-         o do painel ao lado, cada um na sua moldura -->
-    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" Margin="10,0,10,10">
+         os do painel, do consumo e dos agentes ao lado, cada um na sua moldura -->
+    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto,Auto,Auto" Margin="10,0,10,10">
 
       <!-- o terminal e o segundo terminal, com o divisor entre os dois para arrastar (nota do GNotas,
            15/12/2026). Em linhas ou em colunas: quem monta é a MainWindow.ArrumarTerminais -->
@@ -1278,6 +1354,81 @@
                   <TextBlock Grid.Column="1" Classes="faint" FontSize="10.5" Text="hoje" />
                 </Grid>
               </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <!-- os agentes da conversa, num cartão ao lado do terminal (nota do GNotas, 18/12/2026): no topo
+           o Claude da conversa, que brilha enquanto trabalha, e embaixo cada agente que ele chamou, na
+           ordem em que começaram, ligados por um fio que anda enquanto o agente roda. O Claude não
+           grava fase: o que há é o tipo, a ordem, o estado, os passos e a última ferramenta -->
+      <Border Grid.Column="3" x:Name="CartaoDosAgentes" Classes="cartao" Width="286" Margin="8,0,0,0"
+              IsVisible="{Binding AgentesVisivel}">
+        <Grid RowDefinitions="Auto,*">
+          <Border Classes="cabecalho">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Classes="comIcone" Spacing="8">
+                <TextBlock Classes="glifo cinza" Text="{x:Static c:Glifos.Agentes}" />
+                <TextBlock Text="Agentes" />
+              </StackPanel>
+              <Border Grid.Column="1" Classes="chip" VerticalAlignment="Center" IsVisible="{Binding Agentes.TemAgentes}">
+                <TextBlock Text="{Binding Agentes.Contagem}" Classes="dim" FontSize="10.5" />
+              </Border>
+            </Grid>
+          </Border>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="14,12,14,14">
+              <!-- o Claude da conversa: o brilho laranja pulsa por trás enquanto ele trabalha -->
+              <Panel>
+                <Border Classes="brilho" Classes.trabalhando="{Binding AbaAtiva.Rodando}" />
+                <Border Classes="noDoClaude" Classes.trabalhando="{Binding AbaAtiva.Rodando}">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="claude" Text="✻" />
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <TextBlock Text="Claude" FontSize="12.5" FontWeight="SemiBold" />
+                      <TextBlock Classes="faint" FontSize="10.5" Text="{Binding Agentes.Titulo}" />
+                    </StackPanel>
+                    <!-- sem aba (o projeto parado) o caminho dá em nulo, e o IsVisible voltaria ao padrão, que é à vista -->
+                    <Ellipse Grid.Column="2" Classes="estado" Margin="0" IsVisible="{Binding AbaAtiva.Vivo, FallbackValue=False}"
+                             Classes.rodando="{Binding AbaAtiva.Rodando}" Classes.aguardando="{Binding AbaAtiva.Aguardando}"
+                             Classes.concluido="{Binding AbaAtiva.Concluido}" Classes.erro="{Binding AbaAtiva.Erro}" />
+                  </Grid>
+                </Border>
+              </Panel>
+
+              <TextBlock Classes="faint" FontSize="11.5" TextWrapping="Wrap" Margin="0,12,0,0"
+                         Text="{Binding Agentes.Aviso}" IsVisible="{Binding !Agentes.TemAgentes}" />
+
+              <ItemsControl ItemsSource="{Binding Agentes.Linhas}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="{Binding Recuo}">
+                      <Line Classes="fio" Classes.rodando="{Binding Rodando}" StartPoint="15,0" EndPoint="15,14" />
+                      <Border Classes="agente" Classes.rodando="{Binding Rodando}" ToolTip.Tip="{Binding Dica}">
+                        <StackPanel Spacing="3">
+                          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                            <Ellipse Classes="estado" Margin="0,0,8,0"
+                                     Classes.rodando="{Binding Rodando}" Classes.concluido="{Binding Concluido}" />
+                            <TextBlock Grid.Column="1" Classes="glifo" c:Cor.Classe="{Binding Cor}" Text="{Binding Glifo}"
+                                       FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Grid.Column="2" c:Cor.Classe="{Binding Cor}" Text="{Binding Tipo}" FontSize="12"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Classes="faint" Text="{Binding Modelo}" FontSize="10.5"
+                                       Margin="6,0,0,0" VerticalAlignment="Center" />
+                          </Grid>
+                          <TextBlock Classes="dim" FontSize="11.5" Text="{Binding Descricao}" IsVisible="{Binding TemDescricao}" />
+                          <TextBlock Classes="faint" FontSize="11" Text="{Binding Andamento}" />
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="faint" FontSize="11" Margin="0,10,0,0" Text="{Binding Agentes.Anteriores}"
+                         IsVisible="{Binding Agentes.TemAnteriores}" />
             </StackPanel>
           </ScrollViewer>
         </Grid>

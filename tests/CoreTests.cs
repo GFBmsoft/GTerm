@@ -1482,7 +1482,7 @@ public class JanelaTests : IDisposable
             List<Button> Pilulas() => janela.GetVisualDescendants().OfType<Button>()
                 .Where(b => b.IsEffectivelyVisible && (b.Classes.Contains("pilula") || b.Classes.Contains("aba")))
                 .ToList();
-            Assert.Equal(8, Pilulas().Count(b => b.Classes.Contains("pilula"))); // com a do Consumo, no canto
+            Assert.Equal(9, Pilulas().Count(b => b.Classes.Contains("pilula"))); // com as do Consumo e dos Agentes, no canto
             var projetos = Pilulas().Single(b => b.Command == vm.VerProjetosCommand);
             var sessoes = Pilulas().Single(b => b.Command == vm.VerSessoesCommand);
             Assert.DoesNotContain("apagada", projetos.Classes);
@@ -4096,6 +4096,8 @@ public class JanelaTests : IDisposable
             var antes = NoMeio(aba);
             Assert.True(await Esperar(() => BotaoEm(Meio(aba)) == aba), $"antes: {antes} | depois: {NoMeio(aba)}");
             Assert.Same(consumo, BotaoEm(Meio(consumo)));
+            var agentes = janela.FindControl<Button>("BotaoDosAgentes")!;
+            Assert.Same(agentes, BotaoEm(Meio(agentes)));
 
             // os vãos são o fundo: ao lado de Sessões, depois da última aba (a rolagem das abas não
             // tem fundo que tape) e o vão que sempre sobra antes das pílulas do canto
@@ -4293,6 +4295,172 @@ public class JanelaTests : IDisposable
             Assert.False(cartao.IsVisible);
             Assert.DoesNotContain("destacado", botao.Classes);
             Assert.False(WorkspaceStore.Load().Consumo);
+        }
+        finally
+        {
+            vm.EncerrarTudo();
+            janela.Close();
+        }
+    }
+
+    // a janela também lê sozinha (a cada 2 s, ao trocar de projeto): espera essa sair e lê de novo
+    private static async Task LerAgentes(MainViewModel vm)
+    {
+        Assert.True(await Esperar(() => !vm.LendoAgentes));
+        await vm.LerAgentesAsync(forcar: true);
+        Assert.True(await Esperar(() => !vm.LendoAgentes));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// O cartão dos agentes ao lado do terminal (nota do GNotas, 18/12/2026): a pílula do canto o abre
+    /// e fecha e a escolha fica gravada. Com o projeto parado mostra os agentes da última conversa;
+    /// com o Claude aberto, os da conversa da aba, na ordem, com o tipo na cor e o estado no anel. O
+    /// agente que roda tem o fio animado, e a linha dele continua a mesma quando ele termina.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task CartaoDosAgentesAoLadoDoTerminal()
+    {
+        Montar();
+        var janela = new MainWindow();
+        var vm = (MainViewModel)janela.DataContext!;
+        try
+        {
+            janela.Show();
+            Dispatcher.UIThread.RunJobs();
+            var agora = DateTime.Now;
+
+            static string Iso(DateTime d) => d.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
+            static string Pedido(DateTime q) =>
+                "{\"parentUuid\":null,\"isSidechain\":true,\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"faça\"},\"timestamp\":\"" + Iso(q) + "\"}";
+            static string Ferramenta(DateTime q, string nome) =>
+                "{\"parentUuid\":\"p\",\"isSidechain\":true,\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"name\":\"" + nome +
+                "\",\"input\":{}}]},\"type\":\"assistant\",\"timestamp\":\"" + Iso(q) + "\"}";
+            string Agente(string sessao, string id, string meta, params string[] linhas)
+            {
+                var dir = AgentesDoClaude.Pasta(ContaDoClaude, Financeiro, sessao);
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, $"agent-{id}.jsonl"), string.Concat(linhas.Select(l => l + "\n")));
+                File.WriteAllText(Path.Combine(dir, $"agent-{id}.meta.json"), meta);
+                return Path.Combine(dir, $"agent-{id}.meta.json");
+            }
+
+            // a última conversa do Financeiro chamou um Explore, que terminou, e um auditor, parado no Ctrl+C
+            var conversas = Path.Combine(ContaDoClaude, "projects", SessoesDoClaude.Chave(Financeiro));
+            Directory.CreateDirectory(conversas);
+            File.WriteAllText(Path.Combine(conversas, "antiga.jsonl"), Transcript.Pergunta + "\n");
+            Agente("antiga", "auditor", """{"agentType":"auditor","isBuiltIn":false,"description":"Esteira: auditor","model":"claude-fable-5-2","stoppedByUser":true}""",
+                Pedido(agora.AddMinutes(-30)));
+            Agente("antiga", "explore", """{"agentType":"Explore","isBuiltIn":true,"description":"Procura os hooks","model":"claude-opus-5-5","finished":true}""",
+                Pedido(agora.AddMinutes(-40)), Ferramenta(agora.AddMinutes(-39), "Grep"));
+            // o fim é a última gravação do diário
+            File.SetLastWriteTime(Path.Combine(AgentesDoClaude.Pasta(ContaDoClaude, Financeiro, "antiga"), "agent-explore.jsonl"),
+                agora.AddMinutes(-39));
+
+            var cartao = janela.FindControl<Border>("CartaoDosAgentes")!;
+            var botao = janela.FindControl<Button>("BotaoDosAgentes")!;
+            List<string?> Textos() => cartao.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            Border CartaoDo(int i) => cartao.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("agente")).ElementAt(i);
+            Avalonia.Controls.Shapes.Ellipse Anel(int i) => CartaoDo(i).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Single();
+            Avalonia.Controls.Shapes.Ellipse AnelDoClaude() => cartao.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().First(e => e.DataContext is MainViewModel);
+            Avalonia.Controls.Shapes.Line Fio(int i) => cartao.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Line>().ElementAt(i);
+            TextBlock Tipo(string tipo) => cartao.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == tipo);
+
+            // fechado até pedir: nada é lido
+            Assert.False(cartao.IsVisible);
+            Assert.False(vm.AgentesVisivel);
+            Assert.DoesNotContain("destacado", botao.Classes);
+            Assert.Equal(24, botao.Bounds.Height);
+            await vm.LerAgentesAsync(forcar: true);
+            Assert.Empty(vm.Agentes.Linhas);
+
+            // aberto com o projeto parado: os da última conversa, na ordem em que começaram
+            var financeiro = vm.Selecionado!;
+            vm.AlternarAgentesCommand.Execute(null);
+            await LerAgentes(vm);
+            Assert.True(cartao.IsVisible);
+            Assert.Contains("destacado", botao.Classes);
+            Assert.True(WorkspaceStore.Load().Agentes);
+            Assert.Equal(new[] { "explore", "auditor" }, vm.Agentes.Linhas.Select(l => l.Id));
+
+            var textos = Textos();
+            foreach (var texto in new[]
+                     {
+                         "Agentes", "2 agentes", "Claude", "última conversa",
+                         "Explore", "opus-5-5", "Procura os hooks", "auditor", "fable-5-2", "Esteira: auditor",
+                     })
+                Assert.Contains(texto, textos);
+            Assert.EndsWith(" · 1 min · 1 passo", vm.Agentes.Linhas[0].Andamento);
+            Assert.Contains("concluido", Anel(0).Classes);
+            Assert.DoesNotContain("concluido", Anel(1).Classes);
+            Assert.DoesNotContain("rodando", Anel(1).Classes);
+            Assert.Contains("azul", Tipo("Explore").Classes);
+            Assert.Contains("amarelo", Tipo("auditor").Classes);
+            Assert.DoesNotContain("rodando", Fio(0).Classes);
+            // sem o Claude na aba, o nó dele não tem anel de estado
+            Assert.False(AnelDoClaude().IsVisible);
+
+            // o Claude sobe na aba: a conversa dele, que ainda não existe
+            await financeiro.IniciarCommand.ExecuteAsync(null);
+            Assert.True(await Esperar(() => financeiro.Sessao is { Pid: not null }));
+            var pid = financeiro.Sessao!.Pid!.Value;
+            await LerAgentes(vm);
+            Assert.True(AnelDoClaude().IsVisible);
+            Assert.Contains("conversa da aba", Textos());
+            Assert.Contains("O Claude ainda não começou a conversa.", Textos());
+            Assert.Empty(vm.Agentes.Linhas);
+
+            // ela chama um Plan, que roda: o anel gira, o contorno acende e o fio anda
+            Directory.CreateDirectory(Path.Combine(ContaDoClaude, "sessions"));
+            File.WriteAllText(Path.Combine(ContaDoClaude, "sessions", pid + ".json"),
+                $$"""{"pid":{{pid}},"sessionId":"nova","cwd":{{Json(Financeiro)}}}""");
+            var meta = Agente("nova", "plan", """{"agentType":"Plan","isBuiltIn":true,"description":"Plano Fable: painel","model":"fable"}""",
+                Pedido(agora.AddMinutes(-2)), Ferramenta(agora.AddMinutes(-1), "Read"));
+            await LerAgentes(vm);
+            var linha = Assert.Single(vm.Agentes.Linhas);
+            Assert.True(linha.Rodando);
+            Assert.EndsWith(" · 1 passo · Read", linha.Andamento);
+            Assert.Contains("1 de 1 rodando", Textos());
+            Assert.Contains("roxo", Tipo("Plan").Classes);
+            Assert.Contains("rodando", Anel(0).Classes);
+            Assert.Contains("rodando", CartaoDo(0).Classes);
+            Assert.Contains("rodando", Fio(0).Classes);
+            Assert.True(CartaoDo(0).Bounds.Width > 200, "largura " + CartaoDo(0).Bounds.Width);
+            Foto(janela, "agentes.png");
+
+            // terminou: a mesma linha, sem recomeçar a animação de ninguém, agora concluída
+            File.WriteAllText(meta, """{"agentType":"Plan","isBuiltIn":true,"description":"Plano Fable: painel","model":"fable","finished":true}""");
+            File.SetLastWriteTimeUtc(meta, DateTime.UtcNow.AddSeconds(5));
+            await LerAgentes(vm);
+            Assert.Same(linha, Assert.Single(vm.Agentes.Linhas));
+            Assert.True(linha.Concluido);
+            Assert.Contains("concluido", Anel(0).Classes);
+            Assert.DoesNotContain("rodando", Fio(0).Classes);
+            Assert.Contains("1 agente", Textos());
+
+            // o Claude sai sozinho: a volta seguinte do relógio já mostra a última conversa, sem esperar o minuto
+            financeiro.Sessao!.Modelo.Send("exit\r");
+            Assert.True(await Esperar(() => financeiro.Sessao!.Encerrada));
+            Assert.True(await Esperar(() => !vm.LendoAgentes));
+            await vm.LerAgentesAsync();
+            Assert.True(await Esperar(() => !vm.LendoAgentes));
+            Assert.Contains("última conversa", Textos());
+            Assert.Equal(new[] { "explore", "auditor" }, vm.Agentes.Linhas.Select(l => l.Id));
+
+            // outro projeto à vista: o cartão é dele, e sem conversa diz isso
+            vm.Ver(Projeto(vm, "Notas"));
+            await LerAgentes(vm);
+            Assert.Empty(vm.Agentes.Linhas);
+            Assert.Contains("Nenhuma conversa neste projeto.", Textos());
+            Assert.Contains("última conversa", Textos());
+
+            // fechado, some e fica gravado
+            vm.AlternarAgentesCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(cartao.IsVisible);
+            Assert.DoesNotContain("destacado", botao.Classes);
+            Assert.False(WorkspaceStore.Load().Agentes);
         }
         finally
         {

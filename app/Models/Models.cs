@@ -141,6 +141,9 @@ public sealed class Workspace
     /// </summary>
     public bool Consumo { get; set; }
 
+    /// <summary>O cartão dos agentes da conversa, ao lado do terminal, estava aberto. É da janela, como o do consumo.</summary>
+    public bool Agentes { get; set; }
+
     /// <summary>
     /// O segundo terminal ao lado do principal; falso, embaixo dele (nota do GNotas, 15/12/2026).
     /// É da janela, como o cartão do consumo.

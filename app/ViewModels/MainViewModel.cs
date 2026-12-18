@@ -679,6 +679,7 @@ public sealed partial class MainViewModel : ObservableObject
         _vigiaDasRevisoes.Tick += (_, _) =>
         {
             _ = LerRevisoesAsync();
+            _ = LerAgentesAsync();
             _ = PausarNoHorarioAsync();
 
             // o limite da sessão do plano a cada 30 s
@@ -1450,6 +1451,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(AbaAtiva));
         OnPropertyChanged(nameof(TemAbaAtiva));
         AcompanharConsumo();
+        AcompanharAgentes();
     }
 
     /// <summary>Abre o Claude no terminal do projeto se ainda não houver um.</summary>

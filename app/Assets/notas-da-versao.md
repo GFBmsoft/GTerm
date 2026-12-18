@@ -1,3 +1,6 @@
+## 1.0.0.47 — 18/12/2026
+- **Agentes, ao lado do terminal**: a pílula Agentes, ao lado da Consumo, abre um cartão com os agentes e subagentes que o Claude chamou na conversa, na ordem em que começaram. No topo fica o Claude, que brilha em laranja enquanto trabalha; embaixo, cada agente com o tipo na cor dele (Explore, Plan, o code review, os seus), o modelo, a descrição, a hora em que começou, quanto levou e quantos passos deu. O anel diz se ele está rodando, se terminou ou se parou, e, enquanto roda, o fio que o liga ao Claude anda e aparece a última ferramenta que ele usou. Com o projeto parado, o cartão mostra a última conversa dele. O cartão fica aberto ou fechado para todos os projetos, como o do consumo.
+
 ## 1.0.0.46 — 16/12/2026
 - O terminal não fica mais parado no "Resume this session with" ao sair do Claude: em algumas sessões o Claude mostrava essa mensagem e não fechava, e o terminal ficava sem o aviso de encerrado e sem o Enter para retomar. Agora, se ele não fechar em 5 segundos depois de encerrar a sessão, o GTerm o encerra, e o terminal fica como numa saída normal: a conversa está gravada e o Enter a retoma. O `/clear` e o `/resume`, que trocam de sessão com o Claude aberto, não contam. Ao abrir esta versão, os hooks do Claude Code são atualizados sozinhos.
 

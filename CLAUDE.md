@@ -350,6 +350,17 @@ e por isso confirma antes.
   e parar), e na passagem do horário o que estiver trabalhando é interrompido como no limite
   da sessão (`MainViewModel.PausarNoHorarioAsync`, a cada 2 s). Só na passagem: o Claude
   aberto depois, ou mandado trabalhar depois, é escolha do usuário e fica como está.
+- **Agentes** (nota do GNotas, 18/12/2026) — a pílula "Agentes", ao lado da Consumo, abre o
+  cartão com os subagentes da conversa (`Workspace.Agentes`, da janela; `ViewModels/Agentes.cs`):
+  o Claude no topo, brilhando enquanto trabalha, e cada agente na ordem em que começou, com o
+  tipo na cor, o anel de estado, passos e a última ferramenta, ligados por um fio que anda
+  enquanto ele roda. `AgentesDoClaude` lê `subagents\agent-*.meta.json` (tipo, descrição,
+  modelo, `spawnDepth`; trocado no fim com `finished`, ou `stoppedByUser`; retomado, sem os
+  dois) e o `.jsonl` de forma incremental. O início é a primeira linha `user`: antes dela vêm
+  linhas copiadas da conversa, com o horário de lá. Parado: o meta, a linha
+  `[Request interrupted by user`, o Claude da conversa fechado ou 10 min sem escrever; o
+  `killed` da conversa principal não serve (fica lá depois de retomado). Não há fase nos
+  arquivos. A lista é atualizada no lugar, por id: refeita, as animações recomeçariam.
 - **Segundo terminal** — cada projeto pode ter um shell simples embaixo ou ao lado do
   principal, num cartão próprio com a pasta no cabeçalho
   (`AuxiliarSessao`), sem o comando de abertura; só existe com o terminal do projeto
